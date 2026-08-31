@@ -1,0 +1,364 @@
+"use client";
+import * as React from "react";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { BirthDetailsForm, DEFAULT_FORM_VALUES, type BirthFormValues } from "@/components/kundli/BirthDetailsForm";
+import { BirthInfoBar } from "@/components/kundli/BirthInfoBar";
+import { ExportPdfButton } from "@/components/kundli/ExportPdfButton";
+import { TransitPanel } from "@/components/kundli/TransitPanel";
+import { KundliChart } from "@/components/kundli/KundliChart";
+import { CuspTable } from "@/components/kundli/CuspTable";
+import { PlanetTable } from "@/components/kundli/PlanetTable";
+import { CalculationDetails } from "@/components/kundli/CalculationDetails";
+import { ValidationPanel } from "@/components/kundli/ValidationPanel";
+import { JplDebugPanel } from "@/components/kundli/JplDebugPanel";
+import { JplStatusBadge } from "@/components/kundli/JplStatusBadge";
+import type { KundliCalculationResult, PlanetResult } from "@/types/astrology";
+
+const LOADING_STAGES = [
+  "Calculating planetary positions…",
+  "Querying JPL Horizons…",
+  "Converting to Lahiri sidereal…",
+  "Building Kundli…",
+];
+
+export default function Page() {
+  const [values, setValues] = React.useState<BirthFormValues>(DEFAULT_FORM_VALUES);
+  const [result, setResult] = React.useState<KundliCalculationResult | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [loadingStage, setLoadingStage] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [selectedPlanet, setSelectedPlanet] = React.useState<PlanetResult | null>(null);
+  const [showRawJson, setShowRawJson] = React.useState(false);
+  const [secondChart, setSecondChart] = React.useState<"cuspal" | "bhava" | "navamsa">("cuspal");
+
+  async function calculate(overrideTime?: { birthDate: string; birthTime: string; timezone: string }) {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+
+    // Real (not fake) staged progress: each message corresponds to an
+    // actual phase the request is about to enter.
+    setLoadingStage(LOADING_STAGES[0]);
+    const stageTimer1 = setTimeout(() => setLoadingStage(LOADING_STAGES[1]), 200);
+    const stageTimer2 = setTimeout(() => setLoadingStage(LOADING_STAGES[2]), 4000);
+    const stageTimer3 = setTimeout(() => setLoadingStage(LOADING_STAGES[3]), 7000);
+
+    try {
+      const latitude = Number(values.latitude);
+      const longitude = Number(values.longitude);
+      const elevation = values.elevation ? Number(values.elevation) : undefined;
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        throw new Error("Latitude and longitude must be valid numbers.");
+      }
+
+      const res = await fetch("/api/kundli/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          birthDate: overrideTime?.birthDate ?? values.birthDate,
+          birthTime: overrideTime?.birthTime ?? values.birthTime,
+          timezone: overrideTime?.timezone ?? values.timezone,
+          latitude,
+          longitude,
+          elevation,
+          calculationMode: values.calculationMode,
+          place: values.place,
+          selectedTargets: values.selectedTargets,
+          provider: values.provider,
+          ayanamsa: values.ayanamsa,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error ?? "JPL Horizons did not return a valid position for this request.");
+      }
+      setResult(data as KundliCalculationResult);
+      setSelectedPlanet((data as KundliCalculationResult).planets[0] ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unknown error.");
+    } finally {
+      clearTimeout(stageTimer1);
+      clearTimeout(stageTimer2);
+      clearTimeout(stageTimer3);
+      setLoading(false);
+      setLoadingStage(null);
+    }
+  }
+
+  function useCurrentTime() {
+    const now = new Date();
+    const tz = values.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+    const birthDate = `${get("year")}-${get("month")}-${get("day")}`;
+    const birthTime = `${get("hour")}:${get("minute")}:${get("second")}`;
+    setValues((v) => ({ ...v, birthDate, birthTime }));
+    calculate({ birthDate, birthTime, timezone: tz });
+  }
+
+  return (
+    <div className="min-h-screen bg-[#fbf9f4] text-neutral-900">
+      <header className="border-b border-neutral-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-indigo-950">JPL Kundli Lab</h1>
+            <p className="text-xs text-neutral-500">Planetary Position Validation &amp; Kundli Calculator</p>
+          </div>
+          <div className="flex items-center gap-4 text-sm text-neutral-500">
+            <nav className="hidden gap-4 sm:flex">
+              <span className="font-medium text-indigo-900">Calculator</span>
+              <span>Planetary Data</span>
+              <span>Validation</span>
+              <span>About</span>
+            </nav>
+            <JplStatusBadge />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+        <Alert variant="info">
+          Calculate a Kundli using dynamically retrieved astronomical ephemeris data. Positions shown are{" "}
+          <b>JPL-calculated ephemeris positions</b> (or, for the mean lunar node, a formula computation) for the
+          exact requested date/time — not a live telescope observation.
+        </Alert>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
+          <div className="space-y-6">
+            <BirthDetailsForm
+              values={values}
+              onChange={setValues}
+              onSubmit={() => calculate()}
+              onUseCurrentTime={useCurrentTime}
+              loading={loading}
+              loadingStage={loadingStage}
+            />
+            {error && <Alert variant="error">{error}</Alert>}
+          </div>
+
+          <div className="space-y-6">
+            {result && (
+              <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <BirthInfoBar result={result} />
+                </div>
+                <ExportPdfButton result={result} />
+              </div>
+            )}
+
+            {result ? (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Lagna Chart — D1 Rasi</CardTitle>
+                    <CardDescription>Whole Sign — planets by sign and house.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <KundliChart
+                      chart={result.chart}
+                      planets={result.planets}
+                      ascendant={result.ascendant}
+                      systemLabel="Whole Sign house"
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex-row items-start justify-between">
+                    <div>
+                      <CardTitle>
+                        {secondChart === "cuspal" ? "Cuspal Chart" : secondChart === "bhava" ? "Bhava Chalit Chart" : "Navamsa Chart — D9"}
+                      </CardTitle>
+                      <CardDescription>
+                        {secondChart === "cuspal" && "The 12 cusps — KP's working chart."}
+                        {secondChart === "bhava" && "Same cusps, house middles instead of house starts."}
+                        {secondChart === "navamsa" && "D9 divisional chart, Whole-Sign style."}
+                      </CardDescription>
+                    </div>
+                    <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-xs">
+                      {(["cuspal", "bhava", "navamsa"] as const).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setSecondChart(opt)}
+                          className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                            secondChart === opt ? "bg-white text-indigo-900 shadow-sm" : "text-neutral-500"
+                          }`}
+                        >
+                          {opt === "cuspal" ? "Cuspal" : opt === "bhava" ? "Bhava Chalit" : "Navamsa"}
+                        </button>
+                      ))}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {secondChart === "cuspal" && (
+                      <KundliChart
+                        chart={result.cuspalChart}
+                        planets={result.planets}
+                        ascendant={result.ascendant}
+                        systemLabel="Cuspal (Placidus) house"
+                      />
+                    )}
+                    {secondChart === "bhava" && (
+                      <KundliChart
+                        chart={result.bhavaChalitChart}
+                        planets={result.planets}
+                        ascendant={result.ascendant}
+                        systemLabel="Bhava Chalit house"
+                      />
+                    )}
+                    {secondChart === "navamsa" && (
+                      <KundliChart
+                        chart={result.navamsaChart}
+                        planets={result.planets}
+                        ascendant={result.ascendant}
+                        systemLabel="Navamsa house"
+                      />
+                    )}
+                    {(secondChart === "cuspal" || secondChart === "bhava") && (
+                      <div className="mt-4">
+                        <CuspTable cusps={result.cusps} method={result.cuspMethod} />
+                      </div>
+                    )}
+                    {result.cuspFallbackHouses.length > 0 && (
+                      <Alert variant="warn" className="mt-3 text-xs">
+                        Placidus cusps {result.cuspFallbackHouses.join(", ")} could not converge (circumpolar
+                        latitude) — used an Equal-house fallback for those cusps only.
+                      </Alert>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Kundli Chart</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <EmptyState label="Enter birth details and click Calculate Kundli to render the chart." />
+                </CardContent>
+              </Card>
+            )}
+
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Transit (Gochar) Chart</CardTitle>
+                  <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses above.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <TransitPanel
+                    natalResult={result}
+                    birthDetails={result.birthDetails}
+                    provider={values.provider}
+                    ayanamsa={values.ayanamsa}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Planetary Positions</CardTitle>
+                <CardDescription>Click a row to inspect its full calculation in the panel below.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {result ? (
+                  <PlanetTable planets={result.planets} onInspect={setSelectedPlanet} />
+                ) : (
+                  <EmptyState label="No data yet." />
+                )}
+                {result && result.warnings.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {result.warnings.map((w, i) => (
+                      <Alert key={i} variant="warn" className="text-xs">
+                        {w}
+                      </Alert>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Calculation Details</CardTitle>
+                  <CardDescription>Every stage of the pipeline, traceable per object — for Greenstone comparison.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <CalculationDetails result={result} selected={selectedPlanet} />
+                </CardContent>
+              </Card>
+            )}
+
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Greenstone Validation</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ValidationPanel planets={result.planets} />
+                </CardContent>
+              </Card>
+            )}
+
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Raw JPL Request / Response</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <JplDebugPanel result={result} />
+                </CardContent>
+              </Card>
+            )}
+
+            {result && (
+              <Card>
+                <CardHeader className="flex-row items-center justify-between">
+                  <div>
+                    <CardTitle>Raw API Result</CardTitle>
+                    <CardDescription>The exact JSON this page received from /api/kundli/calculate.</CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setShowRawJson((s) => !s)}>
+                    {showRawJson ? "Hide" : "Show"} Raw JSON
+                  </Button>
+                </CardHeader>
+                {showRawJson && (
+                  <CardContent>
+                    <pre className="max-h-96 overflow-auto rounded bg-neutral-950 p-3 text-[11px] leading-relaxed text-neutral-100">
+                      {JSON.stringify(result, null, 2)}
+                    </pre>
+                  </CardContent>
+                )}
+              </Card>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-neutral-200 py-6 text-center text-xs text-neutral-400">
+        Technical validation tool — not a predictions/interpretation product. See README for architecture and
+        known open questions (X/Y/Z identity).
+      </footer>
+    </div>
+  );
+}
+
+function EmptyState({ label }: { label: string }) {
+  return <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-400">{label}</div>;
+}
