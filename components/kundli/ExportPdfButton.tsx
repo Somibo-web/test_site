@@ -3,6 +3,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { KundliChart } from "@/components/kundli/KundliChart";
 import { formatDms } from "@/lib/astrology/rashi";
+import { isoToDisplayDate, DISPLAY_DATE_PATTERN } from "@/lib/format/date";
 import type { KundliCalculationResult } from "@/types/astrology";
 
 /**
@@ -87,9 +88,10 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
     setExporting(true);
     setError(null);
     try {
-      const [{ default: jsPDF }, { applyPlugin }] = await Promise.all([
+      const [{ default: jsPDF }, { applyPlugin }, { format }] = await Promise.all([
         import("jspdf"),
         import("jspdf-autotable"),
+        import("date-fns"),
       ]);
       applyPlugin(jsPDF as unknown as Parameters<typeof applyPlugin>[0]);
 
@@ -105,7 +107,7 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(120);
-      doc.text(`Generated ${new Date().toLocaleString()}`, margin, y);
+      doc.text(`Generated ${format(new Date(), `${DISPLAY_DATE_PATTERN} HH:mm:ss`)}`, margin, y);
       doc.setTextColor(0);
       y += 20;
 
@@ -113,7 +115,7 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
       const { birthDetails, ascendant } = result;
       const moon = result.planets.find((p) => p.name === "Moon");
       const summaryRows: Array<[string, string]> = [
-        ["Born", `${birthDetails.birthDate}, ${birthDetails.birthTime} (${birthDetails.timezone})`],
+        ["Born", `${isoToDisplayDate(birthDetails.birthDate)}, ${birthDetails.birthTime} (${birthDetails.timezone})`],
         ["Place", birthDetails.place || "—"],
         [
           "Coordinates",
@@ -258,7 +260,7 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
         doc.setFontSize(12);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(0);
-        doc.text(`Panchang — ${panchang.localDate} (${panchang.timezone})`, margin, y);
+        doc.text(`Panchang — ${isoToDisplayDate(panchang.localDate)} (${panchang.timezone})`, margin, y);
         autoTableSafe(doc, {
           startY: y + 8,
           margin: { left: margin, right: margin },
@@ -326,7 +328,7 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
         );
         y += 6;
 
-        const dashaDate = (iso: string) => iso.slice(0, 10);
+        const dashaDate = (iso: string) => isoToDisplayDate(iso.slice(0, 10));
         autoTableSafe(doc, {
           startY: y + 8,
           margin: { left: margin, right: margin },
@@ -440,7 +442,7 @@ export function ExportPdfButton({ result }: { result: KundliCalculationResult })
         doc.internal.pageSize.getHeight() - 18
       );
 
-      doc.save(`kundli-${birthDetails.birthDate}-${(birthDetails.place || "chart").replace(/[^a-z0-9]+/gi, "-")}.pdf`);
+      doc.save(`kundli-${isoToDisplayDate(birthDetails.birthDate)}-${(birthDetails.place || "chart").replace(/[^a-z0-9]+/gi, "-")}.pdf`);
     } catch (e) {
       // Without this the button simply flipped back to its idle label and no
       // file appeared, with the real reason only in the console.

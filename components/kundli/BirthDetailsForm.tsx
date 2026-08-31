@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { DateField } from "@/components/kundli/DateField";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { CalculationMode } from "@/types/astrology";
@@ -102,8 +103,8 @@ export function BirthDetailsForm({
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label>Date</Label>
-            <Input type="date" value={values.birthDate} onChange={(e) => set("birthDate", e.target.value)} />
+            <Label>Date (dd-mm-yyyy)</Label>
+            <DateField value={values.birthDate} onChange={(iso) => set("birthDate", iso)} />
           </div>
           <div className="space-y-1">
             <Label>Time</Label>

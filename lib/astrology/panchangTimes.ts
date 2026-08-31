@@ -1,5 +1,6 @@
 import sweph from "sweph";
 import { formatInTimeZone } from "date-fns-tz";
+import { DISPLAY_DATE_PATTERN } from "@/lib/format/date";
 import { julianDayFromUtcIso, ayanamsaForMethod, normalizeDegrees, type AyanamsaMethod } from "./sidereal";
 import { localToUtcIso } from "./coordinates";
 import { rashiFromSiderealLongitude } from "./rashi";
@@ -197,8 +198,12 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
   const warnings: string[] = [];
 
   const jd = julianDayFromUtcIso(utcDateTime);
+  // Displayed timestamps are day-first (see lib/format/date.ts); `localDate`
+  // below stays ISO because it is data, not display — it feeds the
+  // local-midnight rise/set search and the API contract.
   const fmt = (iso: string | null, pattern = "HH:mm:ss") =>
     iso ? formatInTimeZone(new Date(iso), timezone, pattern) : null;
+  const DATE_TIME = `${DISPLAY_DATE_PATTERN} HH:mm:ss`;
 
   // --- The five limbs, at the exact moment ---
   const ayanamsaAt = (atJd: number) => ayanamsaForMethod(ayanamsaMethod, atJd).value;
@@ -246,8 +251,8 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
       value,
       startUtc,
       endUtc,
-      startLocal: fmt(startUtc, "yyyy-MM-dd HH:mm:ss"),
-      endLocal: fmt(endUtc, "yyyy-MM-dd HH:mm:ss"),
+      startLocal: fmt(startUtc, DATE_TIME),
+      endLocal: fmt(endUtc, DATE_TIME),
     };
   };
 
@@ -332,8 +337,8 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
     moonsetUtc,
     sunriseLocal: fmt(sunriseUtc),
     sunsetLocal: fmt(sunsetUtc),
-    moonriseLocal: fmt(moonriseUtc, "yyyy-MM-dd HH:mm:ss"),
-    moonsetLocal: fmt(moonsetUtc, "yyyy-MM-dd HH:mm:ss"),
+    moonriseLocal: fmt(moonriseUtc, DATE_TIME),
+    moonsetLocal: fmt(moonsetUtc, DATE_TIME),
     dayLengthHours,
     windows,
     moonRashi: moonRashi.rashi.name,

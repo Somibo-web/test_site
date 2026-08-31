@@ -74,7 +74,7 @@ export function CalculationDetails({
           <Row k="Sub Lord" v={p.kpSubLord} />
           <Row k="Sub-Sub Lord" v={p.kpSubSubLord} />
           <p className="pt-2 text-xs text-neutral-500">
-            Krishnamurti Paddhati subdivision, computed from sidereal longitude using the Vimshottari Dasha's
+            Krishnamurti Paddhati subdivision, computed from sidereal longitude using the Vimshottari Dasha&apos;s
             120-year proportions applied recursively — the sub-lord cycle restarts from the star lord, and the
             sub-sub-lord cycle restarts from the sub lord (see lib/astrology/kp.ts).
           </p>

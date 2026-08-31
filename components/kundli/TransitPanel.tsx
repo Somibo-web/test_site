@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Input, Label } from "@/components/ui/input";
+import { DateField } from "@/components/kundli/DateField";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { KundliChart } from "@/components/kundli/KundliChart";
@@ -106,8 +107,8 @@ export function TransitPanel({
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <Label>Transit Date</Label>
-          <Input type="date" value={dateTime.date} onChange={(e) => setDateTime((d) => ({ ...d, date: e.target.value }))} />
+          <Label>Transit Date (dd-mm-yyyy)</Label>
+          <DateField value={dateTime.date} onChange={(iso) => setDateTime((d) => ({ ...d, date: iso }))} />
         </div>
         <div className="space-y-1">
           <Label>Transit Time</Label>

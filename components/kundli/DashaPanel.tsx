@@ -4,6 +4,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { Badge } from "@/components/ui/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { subPeriods, type DashaPeriod } from "@/lib/astrology/dasha";
+import { DISPLAY_DATE_PATTERN } from "@/lib/format/date";
 import type { VimshottariDashaResult } from "@/types/astrology";
 
 /**
@@ -21,7 +22,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
   const [openAntar, setOpenAntar] = React.useState<string | null>(null);
   const [openPratyantar, setOpenPratyantar] = React.useState<string | null>(null);
 
-  const fmt = (iso: string) => formatInTimeZone(new Date(iso), timezone, "dd MMM yyyy HH:mm");
+  const fmt = (iso: string) => formatInTimeZone(new Date(iso), timezone, `${DISPLAY_DATE_PATTERN} HH:mm`);
   const runningKeys = new Set(dasha.currentChain.map((p) => p.startUtc + p.lord));
   const isRunning = (p: DashaPeriod) => runningKeys.has(p.startUtc + p.lord);
 
@@ -41,7 +42,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
       {dasha.currentChain.length > 0 && (
         <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
           <div className="text-[11px] uppercase tracking-wide text-indigo-500">
-            Running at {formatInTimeZone(new Date(dasha.asOfUtc), timezone, "dd MMM yyyy HH:mm")}
+            Running at {formatInTimeZone(new Date(dasha.asOfUtc), timezone, `${DISPLAY_DATE_PATTERN} HH:mm`)}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {dasha.currentChain.map((p, i) => (

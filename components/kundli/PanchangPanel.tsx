@@ -3,6 +3,7 @@ import * as React from "react";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { isoToDisplayDate } from "@/lib/format/date";
 import type { PanchangResult } from "@/types/astrology";
 
 /**
@@ -47,7 +48,7 @@ export function PanchangPanel({ panchang }: { panchang: PanchangResult }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
-        <Badge>{panchang.localDate}</Badge>
+        <Badge>{isoToDisplayDate(panchang.localDate)}</Badge>
         <Badge variant="muted">{panchang.timezone}</Badge>
         <Badge variant="muted">{panchang.paksha} Paksha</Badge>
         <Badge variant="muted">{panchang.solarMonth}</Badge>

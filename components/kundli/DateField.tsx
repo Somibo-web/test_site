@@ -1,0 +1,71 @@
+"use client";
+import * as React from "react";
+import { Input } from "@/components/ui/input";
+import { displayDateToIso, isoToDisplayDate, DISPLAY_DATE_HINT } from "@/lib/format/date";
+
+/**
+ * A date field that is always day-first (dd-mm-yyyy) on screen, whatever
+ * the browser's locale, while the value it reports is always ISO
+ * "yyyy-MM-dd" — see lib/format/date.ts for why a native `<input
+ * type="date">` cannot do this.
+ *
+ * The typed text is held locally so a half-finished date ("01-0") does not
+ * propagate upward or get rewritten under the user's cursor; `onChange`
+ * fires only once the text parses to a real calendar date. If the ISO value
+ * is changed from outside (the "Use Current Time" / "Now" buttons), the
+ * displayed text resyncs to it.
+ */
+export function DateField({
+  value,
+  onChange,
+  id,
+  className,
+}: {
+  /** ISO "yyyy-MM-dd". */
+  value: string;
+  /** Called with a valid ISO "yyyy-MM-dd" only. */
+  onChange: (isoDate: string) => void;
+  id?: string;
+  className?: string;
+}) {
+  const [text, setText] = React.useState(() => isoToDisplayDate(value));
+
+  // Resync when the ISO value changes from outside this component (the "Use
+  // Current Time" / "Now" buttons). This is React's documented way to adjust
+  // state when a prop changes — compare against the previous prop during
+  // render, not in an effect, so there is no extra render pass and no
+  // flash of the stale date.
+  const [lastValue, setLastValue] = React.useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    setText(isoToDisplayDate(value));
+  }
+
+  const parsed = displayDateToIso(text);
+  const invalid = text.trim().length > 0 && parsed === null;
+
+  return (
+    <div className="space-y-1">
+      <Input
+        id={id}
+        className={className}
+        inputMode="numeric"
+        placeholder={DISPLAY_DATE_HINT}
+        aria-invalid={invalid || undefined}
+        value={text}
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          const iso = displayDateToIso(next);
+          if (iso) onChange(iso);
+        }}
+        onBlur={() => {
+          // Normalize "1-1-1986" to "01-01-1986" once the user leaves the
+          // field; leave unparseable text alone so it can be corrected.
+          if (parsed) setText(isoToDisplayDate(parsed));
+        }}
+      />
+      {invalid && <p className="text-[11px] text-rose-700">Enter the date as {DISPLAY_DATE_HINT}.</p>}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { formatDms } from "@/lib/astrology/rashi";
+import { isoToDisplayDate } from "@/lib/format/date";
 import type { KundliCalculationResult } from "@/types/astrology";
 
 /** Compact horizontal summary strip — the values this app actually computes, nothing invented. */
@@ -7,7 +8,7 @@ export function BirthInfoBar({ result }: { result: KundliCalculationResult }) {
   const moon = result.planets.find((p) => p.name === "Moon");
 
   const stats: Array<{ label: string; value: string }> = [
-    { label: "Born", value: `${birthDetails.birthDate}, ${birthDetails.birthTime}` },
+    { label: "Born", value: `${isoToDisplayDate(birthDetails.birthDate)}, ${birthDetails.birthTime}` },
     { label: "Place", value: birthDetails.place || "—" },
     {
       label: "Coordinates",
