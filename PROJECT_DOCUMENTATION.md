@@ -17,7 +17,7 @@ The project is a calculation and comparison tool, not a prediction or interpreta
 | Primary ephemeris | NASA/JPL Horizons HTTP API |
 | Alternate ephemeris | Swiss Ephemeris via `sweph` in Moshier mode |
 | Geocoding | OpenStreetMap Nominatim (server-side proxy) |
-| Export | `html2canvas`, `jspdf`, `jspdf-autotable` |
+| Export | `jspdf`, `jspdf-autotable`, plus native SVG-to-canvas rasterization |
 | Testing | Vitest |
 
 ## What the Application Calculates
@@ -32,6 +32,9 @@ For a birth time and location, the application calculates:
 - Navamsa (D9) placement and chart.
 - Motion status from longitude speed.
 - A natal-relative transit (Gochar) chart at a separate selected date/time.
+- Ashtakavarga: the Prastara matrix, the seven Bhinnashtakavargas, and Sarvashtakavarga.
+- Vimshottari Dasha from the birth Moon, expandable to Sookshma level.
+- Panchang for the birth moment: the five angas with start/end times, sunrise/sunset/moonrise/moonset, and the sunrise-based day divisions.
 
 The selectable targets are the Sun, Moon, Mercury through Pluto, Rahu, Ketu, Chiron, and three configured small bodies: `2007 RH283` (X), `1999 JV127` (Y), and `2008 FC76` (Z).
 
@@ -52,17 +55,19 @@ app/
 
 components/
   kundli/                            Domain UI: forms, charts, tables, export,
-                                     debug, validation, transit, and status panels
+                                     debug, transit, Panchang, Dasha,
+                                     Ashtakavarga, and status panels
   ui/                                Reusable Radix/Tailwind UI primitives
 
 lib/
   astrology/                         Time, coordinate, zodiac, house, cusp, KP,
-                                     Navamsa, node, and ascendant calculations
+                                     Navamsa, node, and ascendant calculations,
+                                     plus Ashtakavarga, Vimshottari Dasha, and
+                                     Panchang
   ephemeris/                         Provider interface, JPL, Swiss, mock, cache,
                                      and provider factory
   jpl/                               Horizons request client, parser, lookup, and targets
   kundli/                            Input schemas and natal/transit orchestrators
-  validation/                        Reference-chart and angular-difference helpers
 
 types/
   astrology.ts                       Core domain response and model types
@@ -79,9 +84,10 @@ __tests__/                           Unit and integration tests
 4. Choose JPL Horizons or Swiss Ephemeris as the planetary source.
 5. Choose Krishnamurti/KP (the UI default) or Lahiri ayanamsa.
 6. Select the objects to calculate and run the natal chart.
-7. Review planetary positions, the North Indian charts, cusps, calculation details, JPL debug information, and Greenstone comparison results.
-8. Optionally create a transit chart. Transit objects are placed into the calculated natal houses and natal cusps; the endpoint does not calculate a competing transit Ascendant.
-9. Export the currently rendered result to PDF from the dashboard.
+7. Review planetary positions, the North Indian charts, cusps, calculation details and JPL debug information.
+8. Review the Panchang for the birth moment, browse the Vimshottari Dasha tree down to Sookshma level, and inspect Sarvashtakavarga, the Bhinnashtakavargas, and the Prastara matrix of any planet.
+9. Optionally create a transit chart. Transit objects are placed into the calculated natal houses and natal cusps; the endpoint does not calculate a competing transit Ascendant.
+10. Export the currently rendered result to PDF from the dashboard. The PDF carries the four charts, the cusp and planetary tables, the Panchang, the Dasha table, and the full Ashtakavarga including every Prastara matrix.
 
 ## Calculation Pipeline
 
@@ -98,6 +104,7 @@ The pipeline performs the following work:
 5. Fetches selected provider-backed targets sequentially, then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
 6. Derives Rahu and Ketu from the mean-node formula.
 7. Builds Whole Sign, Cuspal, Bhava Chalit, and Navamsa charts.
+8. Derives Ashtakavarga, Vimshottari Dasha, and Panchang (see "Ashtakavarga, Dasha, and Panchang" below). None of these issues a second provider request; the first two read the sidereal longitudes already computed, and Panchang recomputes only the Sun and Moon locally.
 
 Per-object provider failures become warning entries. They do not create substitute positions.
 
@@ -147,6 +154,56 @@ The Placidus cusp solver uses fixed-point iteration for intermediate cusps. If a
 - Nakshatra: 27 equal divisions of 13 degrees 20 minutes, each with four Padas.
 - KP Lords: each Nakshatra is proportionally subdivided according to the Vimshottari Dasha cycle for Star, Sub, and Sub-Sub Lords.
 - Nodes: Rahu is the Meeus mean-node longitude; Ketu is Rahu plus 180 degrees.
+
+## Ashtakavarga, Dasha, and Panchang
+
+These three subsystems are derived from values the pipeline has already produced. They add no external requests and are computed on every natal calculation.
+
+### Ashtakavarga (`lib/astrology/ashtakavarga.ts`)
+
+Pure sign arithmetic on the sidereal longitudes. For each of the seven classical planets, each of eight contributors (the same seven planets plus the Lagna) contributes bindus to the signs falling at that planet's benefic houses counted from the contributor. The Parashara (BPHS ch. 66) benefic-house tables are transcribed as data in `BENEFIC_HOUSES`.
+
+Three levels of output are kept, none collapsed into the next:
+
+| Output | Shape |
+| --- | --- |
+| Prastarashtakavarga | Per planet, the 8 x 12 matrix, with the benefic-house rule that produced each row |
+| Bhinnashtakavarga | Per planet, the column sums, 0-8 per sign |
+| Sarvashtakavarga | Per sign, the sum of the seven Bhinnashtakavargas, plus that sign's whole-sign house |
+
+The per-planet totals are fixed for every chart (48/49/39/54/56/52/39, summing to 337), so `__tests__/ashtakavarga.test.ts` asserts them as a transcription checksum on the tables.
+
+Rahu and Ketu are neither contributors nor subjects, matching the classical definition. If any of the seven planets was excluded from the calculation, `ashtakavarga` is `null` and a warning names the missing planets; a partial matrix is never returned.
+
+### Vimshottari Dasha (`lib/astrology/dasha.ts`)
+
+Derived from one number, the Moon's sidereal longitude. The Moon's nakshatra index modulo 9 selects the birth dasha lord, and the fraction of the nakshatra already traversed is the elapsed fraction of that lord's period, so the first mahadasha begins before birth by exactly that amount (`cycleStartUtc`, reported explicitly). Sub-periods divide their parent proportionally to the lords' years; `subPeriods()` implements that one rule and is applied at every level.
+
+The response carries all nine Mahadashas, each with its nine Antardashas, plus the Maha/Antar/Pratyantar/Sookshma chain running at calculation time. Deeper levels are expanded in the browser by calling the same pure `subPeriods()` function, so the UI never re-implements the rule and never needs another request.
+
+A Vimshottari year is taken as 365.25 days (`VIMSHOTTARI_YEAR_DAYS`). This is a convention, not a fact; the constant is named and documented so a different convention can be adopted traceably.
+
+The module imports nothing from `sweph` or Node, which is what makes it safe in the client bundle.
+
+### Panchang (`lib/astrology/panchang.ts`, `lib/astrology/panchangTimes.ts`)
+
+Split in two: `panchang.ts` holds the names and the pure anga arithmetic and is client-safe; `panchangTimes.ts` holds the ephemeris work and imports `sweph`.
+
+The five limbs:
+
+| Anga | Definition |
+| --- | --- |
+| Vara | Weekday, reckoned sunrise to sunrise; a moment before sunrise takes the previous weekday, flagged by `beforeSunrise` |
+| Tithi | 12-degree step of the Moon's elongation from the Sun; 30 per lunar month, split into Shukla and Krishna paksha |
+| Nakshatra | The Moon's sidereal nakshatra, from the same function the chart uses |
+| Yoga | 13-degree-20-minute step of the sum of the sidereal Sun and Moon longitudes |
+| Karana | Half a tithi; four fixed karanas in fixed slots, seven movable karanas repeating eight times |
+
+Tithi and karana are longitude differences, so the ayanamsa cancels exactly; nakshatra and yoga are sidereal.
+
+Each anga is returned with the exact instant it began and ends, found by bisection on the underlying angle. That is sound because all three angles increase monotonically. Sunrise, sunset, moonrise, and moonset come from Swiss Ephemeris `rise_trans` with `SE_CALC_RISE` default flags, that is the apparent rise of the upper limb including refraction, which is what modern drik panchangs print. Rahu Kaal, Yamaganda, and Gulika Kaal are the weekday's eighth of the sunrise-to-sunset span; Abhijit Muhurta is the eighth of fifteen muhurtas centred on local apparent noon.
+
+Panchang computes the Sun and Moon from Swiss Ephemeris in Moshier mode rather than from the chart's selected provider, because boundary root-finding evaluates both bodies at dozens of trial instants and doing that against JPL Horizons would mean dozens of rate-limited requests per chart. The trade-off is exposed rather than hidden: the longitudes actually used are returned in `sourceLongitudes`, and the pipeline compares them with the chart's own Sun and Moon, raising a warning if they differ by more than 0.01 degrees.
 
 ## Ephemeris Providers
 
@@ -211,7 +268,7 @@ The authoritative TypeScript contracts are in `types/astrology.ts` and `types/jp
 
 `PlanetResult` preserves raw and derived information for each object: source, tropical longitude/latitude, sidereal longitude, ayanamsa, Rashi, Nakshatra/Pada, KP lords, all house placements, Navamsa fields, motion, speed, calculation time, raw JPL debug fields when available, and notes.
 
-`KundliCalculationResult` adds the birth details, Ascendant, all chart views, Placidus cusp metadata, JPL request records, and warnings. Consumers should use `warnings` and nullability fields rather than assuming every requested target was available.
+`KundliCalculationResult` adds the birth details, Ascendant, all chart views, Placidus cusp metadata, `ashtakavarga`, `dasha`, `panchang`, JPL request records, and warnings. Those three fields are nullable and are `null` when their inputs were unavailable, with the reason recorded in `warnings`. Consumers should use `warnings` and nullability fields rather than assuming every requested target was available.
 
 ## Configuration
 
@@ -247,7 +304,7 @@ npm run test       # Vitest suite
 
 ## Testing
 
-Tests reside in `__tests__/` and cover the core deterministic calculation modules and JPL response handling. Current test areas include coordinate/timezone conversion, sidereal calculation, Rashi boundaries, Nakshatra/Pada boundaries, KP subdivision, angular difference wraparound, JPL parser integration, and JPL lookup handling.
+Tests reside in `__tests__/` and cover the core deterministic calculation modules and JPL response handling. Current test areas include coordinate/timezone conversion, sidereal calculation, Rashi boundaries, Nakshatra/Pada boundaries, KP subdivision, angular difference wraparound, JPL parser integration, JPL lookup handling, the Ashtakavarga tables and matrix, Vimshottari period layout and proportional subdivision, and the Panchang angas, day divisions, and end-to-end sunrise/anga output for the reference chart.
 
 The project uses Vitest with the Node environment and the `@/` alias mapped to the repository root. Network-dependent behavior should be tested with captured fixtures or explicit integration runs, not assumed to be available in every development or CI environment.
 
@@ -290,6 +347,10 @@ When changing calculations, retain the existing pattern of exposing source, meth
 | `lib/kundli/transitPipeline.ts` | Transit computation against natal houses/cusps. |
 | `lib/astrology/sidereal.ts` | Ayanamsa methods and tropical-to-sidereal conversion. |
 | `lib/astrology/cusps.ts` | Placidus cusp calculation and fallback reporting. |
+| `lib/astrology/ashtakavarga.ts` | Parashara bindu tables, Prastara matrix, Bhinna/Sarvashtakavarga. |
+| `lib/astrology/dasha.ts` | Vimshottari period layout and proportional subdivision (client-safe). |
+| `lib/astrology/panchang.ts` | Anga names and pure tithi/yoga/karana arithmetic (client-safe). |
+| `lib/astrology/panchangTimes.ts` | Sunrise/sunset/moonrise/moonset and anga boundary root-finding. |
 | `lib/ephemeris/jplProvider.ts` | Live JPL Horizons provider and motion sampling. |
 | `lib/ephemeris/swissEphemerisProvider.ts` | Local Swiss Moshier provider. |
 | `lib/jpl/horizons.ts` | Horizons URL generation, request execution, and basic observer parsing. |

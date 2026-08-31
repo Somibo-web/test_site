@@ -11,7 +11,9 @@ import { KundliChart } from "@/components/kundli/KundliChart";
 import { CuspTable } from "@/components/kundli/CuspTable";
 import { PlanetTable } from "@/components/kundli/PlanetTable";
 import { CalculationDetails } from "@/components/kundli/CalculationDetails";
-import { ValidationPanel } from "@/components/kundli/ValidationPanel";
+import { PanchangPanel } from "@/components/kundli/PanchangPanel";
+import { DashaPanel } from "@/components/kundli/DashaPanel";
+import { AshtakavargaPanel } from "@/components/kundli/AshtakavargaPanel";
 import { JplDebugPanel } from "@/components/kundli/JplDebugPanel";
 import { JplStatusBadge } from "@/components/kundli/JplStatusBadge";
 import type { KundliCalculationResult, PlanetResult } from "@/types/astrology";
@@ -121,7 +123,6 @@ export default function Page() {
             <nav className="hidden gap-4 sm:flex">
               <span className="font-medium text-indigo-900">Calculator</span>
               <span>Planetary Data</span>
-              <span>Validation</span>
               <span>About</span>
             </nav>
             <JplStatusBadge />
@@ -270,6 +271,50 @@ export default function Page() {
               </Card>
             )}
 
+            {result?.panchang && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Panchang</CardTitle>
+                  <CardDescription>
+                    The five limbs of the birth day — vara, tithi, nakshatra, yoga, karana — with the moment each
+                    one began and ends, plus sunrise-based day divisions.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <PanchangPanel panchang={result.panchang} />
+                </CardContent>
+              </Card>
+            )}
+
+            {result?.dasha && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Vimshottari Dasha</CardTitle>
+                  <CardDescription>
+                    The 120-year cycle from the birth Moon. Click any period to open the level beneath it, down to
+                    Sookshma.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <DashaPanel dasha={result.dasha} timezone={result.birthDetails.timezone} />
+                </CardContent>
+              </Card>
+            )}
+
+            {result?.ashtakavarga && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Ashtakavarga</CardTitle>
+                  <CardDescription>
+                    Sarvashtakavarga, the seven Bhinnashtakavargas, and the full Prastara matrix behind each one.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AshtakavargaPanel ashtakavarga={result.ashtakavarga} />
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle>Planetary Positions</CardTitle>
@@ -297,21 +342,10 @@ export default function Page() {
               <Card>
                 <CardHeader>
                   <CardTitle>Calculation Details</CardTitle>
-                  <CardDescription>Every stage of the pipeline, traceable per object — for Greenstone comparison.</CardDescription>
+                  <CardDescription>Every stage of the pipeline, traceable per object.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <CalculationDetails result={result} selected={selectedPlanet} />
-                </CardContent>
-              </Card>
-            )}
-
-            {result && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Greenstone Validation</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ValidationPanel planets={result.planets} />
                 </CardContent>
               </Card>
             )}

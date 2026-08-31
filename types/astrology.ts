@@ -3,6 +3,17 @@
  * Nothing in this file holds data — these are shapes only.
  */
 
+// Re-exported as part of the result shape. These are `import type` on
+// purpose: lib/astrology/panchangTimes.ts pulls in `sweph` (a native
+// module), and a type-only import is erased at compile time, so a client
+// component importing KundliCalculationResult never drags it into the
+// browser bundle.
+import type { AshtakavargaResult } from "@/lib/astrology/ashtakavarga";
+import type { VimshottariDashaResult } from "@/lib/astrology/dasha";
+import type { PanchangResult } from "@/lib/astrology/panchangTimes";
+
+export type { AshtakavargaResult, VimshottariDashaResult, PanchangResult };
+
 export type CalculationMode = "geocentric" | "topocentric";
 
 export interface BirthDetails {
@@ -151,14 +162,6 @@ export interface TransitResult {
   warnings: string[];
 }
 
-export interface ValidationRow {
-  planet: string;
-  greenstoneValue: number | null; // degrees, sidereal longitude if entered
-  ourValue: number | null;
-  differenceDeg: number | null;
-  verdict: "exact" | "small" | "large" | "unavailable";
-}
-
 export interface KundliCalculationResult {
   birthDetails: BirthDetails;
   utcDateTime: string;
@@ -184,6 +187,22 @@ export interface KundliCalculationResult {
   // Navamsa (D9) — a full whole-sign-style chart keyed on each object's
   // navamsa sign instead of its natal sign. See lib/astrology/navamsa.ts.
   navamsaChart: KundliChart;
+
+  // Ashtakavarga — the full Prastara matrix, the seven Bhinnashtakavargas
+  // and Sarvashtakavarga. Null when any of the seven classical planets was
+  // not part of this calculation (see lib/astrology/ashtakavarga.ts) —
+  // never a partial matrix.
+  ashtakavarga: AshtakavargaResult | null;
+
+  // Vimshottari Dasha from the birth Moon — Mahadashas each carrying their
+  // Antardashas, plus the chain running at the time of calculation. Null
+  // only if the Moon itself could not be computed.
+  dasha: VimshottariDashaResult | null;
+
+  // Panchang for the birth moment and place — the five angas with their
+  // start/end times, sunrise/sunset/moonrise/moonset, and the sunrise-based
+  // day divisions. Null if it could not be computed at all.
+  panchang: PanchangResult | null;
 
   jplRequests: Array<{ target: string; url: string; ephemType: string }>;
   warnings: string[];

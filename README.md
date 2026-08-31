@@ -5,7 +5,7 @@ small-body positions dynamically from **NASA/JPL Horizons**, convert them
 to **Lahiri sidereal** coordinates, calculate **Rashi / Nakshatra / Pada**
 and **KP Star/Sub/Sub-Sub Lord**, and render a **North Indian style
 Kundli** — with every intermediate value visible, so the result can be
-checked, field by field, against a reference chart (Greenstone/Lobo).
+checked, field by field, against any reference chart.
 
 This is a calculation-validation prototype, not a predictions/interpretation
 product.
@@ -30,7 +30,8 @@ app/
     jpl/test/route.ts         GET  — "is JPL reachable right now?"
 components/
   kundli/  BirthDetailsForm, KundliChart, PlanetTable, CalculationDetails,
-           ValidationPanel, JplDebugPanel, JplStatusBadge
+           PanchangPanel, DashaPanel, AshtakavargaPanel, TransitPanel,
+           ExportPdfButton, JplDebugPanel, JplStatusBadge
   ui/      Hand-rolled shadcn-style primitives (Radix + Tailwind)
 lib/
   jpl/         horizons.ts (raw HTTP client), targets.ts (object config),
@@ -39,10 +40,11 @@ lib/
                mockProvider.ts (DEMO DATA — NOT JPL, UI dev only),
                cachingProvider.ts (decorator), index.ts (factory)
   astrology/   sidereal.ts, rashi.ts, nakshatra.ts, houses.ts,
-               ascendant.ts, nodes.ts, coordinates.ts, kp.ts
+               ascendant.ts, nodes.ts, coordinates.ts, kp.ts,
+               cusps.ts, bhava.ts, navamsa.ts, ashtakavarga.ts,
+               dasha.ts, panchang.ts, panchangTimes.ts
   kundli/      pipeline.ts (orchestrates the whole calculation),
-               schema.ts (Zod request validation)
-  validation/  angularDifference.ts, greenstone.ts
+               transitPipeline.ts, schema.ts (Zod request validation)
 types/         astrology.ts, jpl.ts
 __tests__/     unit tests + one integration test against a real fixture
 ```
@@ -90,10 +92,10 @@ Julian Day — a reference value at J2000.0 (23.85675°) plus the IAU 2006
 general precession rate (5028.796195 arcsec/Julian century), not a fixed
 constant subtracted from every longitude. `siderealLongitude =
 normalize(tropicalLongitude - ayanamsa)`. The method string is included in
-every API response (`ayanamsa.method`) so a discrepancy during Greenstone
-comparison is traceable to its source. For arcsecond-level agreement with
+every API response (`ayanamsa.method`) so a discrepancy against a reference
+chart is traceable to its source. For arcsecond-level agreement with
 Swiss Ephemeris's own Lahiri mode, swap this module for a direct Swiss
-Ephemeris call (see §15, "Adding another ephemeris provider").
+Ephemeris call (see §14, "Adding another ephemeris provider").
 
 ## 5. Rashi / Nakshatra / Pada
 
@@ -257,16 +259,7 @@ Pings Horizons for the Sun's current position. Response:
 `{ "connected": true|false, "requestUrl": "...", "latencyMs": 123, "error"?: "..." }`.
 Drives the header's "JPL Connected / JPL Offline" badge.
 
-## 13. Validating against Greenstone
-
-Open the **Greenstone Validation** panel after calculating a chart, enter
-the reference sidereal longitude (decimal degrees) for each object you want
-to check, and the panel computes the **minimum angular difference**
-(`lib/validation/angularDifference.ts`) — correctly handling the 0°/360°
-wraparound rather than a naive subtraction — and labels each row Exact
-match (≤0.1°), Small difference (≤2°), or Large difference (>2°).
-
-## 14. JPL fair-use considerations
+## 13. JPL fair-use considerations
 
 Per Horizons' documented policy: only one request in flight at a time, no
 simultaneous bursts. `JplHorizonsProvider.getPositions()` and
@@ -276,7 +269,7 @@ in-memory (server-side, TTL-bounded, keyed by target + UTC time + mode +
 coordinates) so repeat requests for the same exact position don't hit
 Horizons again.
 
-## 15. Adding another ephemeris provider
+## 14. Adding another ephemeris provider
 
 Implement `EphemerisProvider` (`lib/ephemeris/provider.ts`):
 
@@ -292,7 +285,7 @@ Wire it into the factory in `lib/ephemeris/index.ts`. Nothing else in the
 app needs to change — `lib/kundli/pipeline.ts` only depends on the
 interface, not on any concrete provider.
 
-## 16. Testing
+## 15. Testing
 
 ```bash
 npm run test        # vitest — unit tests + one integration test
@@ -308,14 +301,14 @@ integration test parsing a real captured Horizons OBSERVER response fixture
 end-to-end, and small-body identity lookup (`horizons_lookup.api`) against
 captured real response fixtures. 34 tests total, all passing as of this build.
 
-## 17. JPL precision verification (2026-08-26)
+## 16. JPL precision verification (2026-08-26)
 
 Per the "JPL Horizons Precise Planet and Minor Planet Position Integration"
 spec, this section is the required verification report: live JPL Horizons
 data fetched for the test case (1986-01-01 04:06 IST Mumbai → 1985-12-31
 22:36 UTC) via browser automation (this sandbox cannot reach
 `ssd.jpl.nasa.gov` directly — see §9), compared against this app's own
-calculation method and against the Greenstone Lobo reference chart.
+calculation method and against the reference chart.
 
 **1-2. Provider file:** No structural changes — `lib/ephemeris/jplProvider.ts`
 already implemented geocentric OBSERVER queries against the correct target
@@ -366,7 +359,7 @@ arcseconds against Swiss Ephemeris's own Lahiri value for this JD.
 | 2008 FC76 (Z) | 213.2978° | 213.2977870° | Exact |
 
 **11. Neptune vs. reference chart:** confirmed a real ~37′ difference
-between live JPL (sidereal Sagittarius 9°55′22″) and the Greenstone Lobo
+between live JPL (sidereal Sagittarius 9°55′22″) and the
 reference chart's stated 9°18′. Live JPL data rules out an ephemeris-source
 or precision explanation on our side — the discrepancy is not in this app's
 pipeline.

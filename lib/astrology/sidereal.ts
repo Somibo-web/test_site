@@ -44,7 +44,7 @@ const KRISHNAMURTI_METHOD_LABEL =
  * For production-grade agreement with Swiss Ephemeris to the arcsecond,
  * swap this for a direct call to Swiss Ephemeris (see README "Adding
  * SwissEphemerisProvider") — this module documents its own method
- * explicitly so any discrepancy during Greenstone validation is traceable.
+ * explicitly so any discrepancy against a reference chart is traceable.
  */
 
 const J2000_JD = 2451545.0;

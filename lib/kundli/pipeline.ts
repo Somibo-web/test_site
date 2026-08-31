@@ -18,6 +18,9 @@ import { kpLordsFromSiderealLongitude } from "@/lib/astrology/kp";
 import { calculatePlacidusCusps } from "@/lib/astrology/cusps";
 import { cuspalHouseOfLongitude, bhavaChalitHouseOfLongitude, buildCuspalChart, buildBhavaChalitChart } from "@/lib/astrology/bhava";
 import { navamsaFromSiderealLongitude, buildNavamsaChart } from "@/lib/astrology/navamsa";
+import { calculateAshtakavarga } from "@/lib/astrology/ashtakavarga";
+import { calculateVimshottariDasha } from "@/lib/astrology/dasha";
+import { calculatePanchang } from "@/lib/astrology/panchangTimes";
 
 export interface RunKundliPipelineOptions {
   provider: EphemerisProvider;
@@ -255,6 +258,64 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
     );
   }
 
+  // --- Ashtakavarga, Vimshottari Dasha, Panchang ---
+  // All three are DERIVED: nothing here queries an ephemeris provider a
+  // second time. Ashtakavarga and Dasha read the sidereal longitudes
+  // already computed above; Panchang recomputes the Sun and Moon from
+  // Swiss Ephemeris because it needs them at dozens of trial instants to
+  // find anga boundaries (see lib/astrology/panchangTimes.ts) — and is
+  // then cross-checked against this chart's own Sun/Moon below.
+  const siderealByName: Record<string, number> = {};
+  for (const p of planets) siderealByName[p.name] = p.siderealLongitude;
+
+  const av = calculateAshtakavarga(siderealByName, ascendant.siderealLongitude);
+  if (!av.result) {
+    warnings.push(
+      `Ashtakavarga not computed: it needs all seven of Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn — missing ${av.missing.join(", ")}.`
+    );
+  }
+
+  let dasha: KundliCalculationResult["dasha"] = null;
+  const moon = planets.find((p) => p.name === "Moon");
+  if (moon) {
+    dasha = calculateVimshottariDasha(moon.siderealLongitude, utcDateTime);
+  } else {
+    warnings.push("Vimshottari Dasha not computed: it is derived from the Moon's sidereal longitude, and the Moon was not part of this calculation.");
+  }
+
+  let panchang: KundliCalculationResult["panchang"] = null;
+  try {
+    panchang = calculatePanchang({
+      utcDateTime,
+      timezone: birthDetails.timezone,
+      latitude: birthDetails.latitude,
+      longitude: birthDetails.longitude,
+      elevation: birthDetails.elevation,
+      ayanamsaMethod,
+    });
+    warnings.push(...panchang.warnings);
+
+    // Honesty check on the Panchang's independent Sun/Moon: if the
+    // chart's provider disagrees with Swiss Ephemeris by more than
+    // 0.01 deg, say so rather than presenting two silently different
+    // sets of numbers on the same page.
+    const sun = planets.find((p) => p.name === "Sun");
+    const compare = (label: string, chartValue: number | undefined, panchangValue: number) => {
+      if (chartValue == null) return;
+      const diff = Math.abs(((chartValue - panchangValue + 540) % 360) - 180);
+      if (diff > 0.01) {
+        warnings.push(
+          `Panchang uses its own Swiss Ephemeris ${label} (${panchangValue.toFixed(4)}°), which differs from this chart's ${label} (${chartValue.toFixed(4)}°) by ${diff.toFixed(4)}° — see lib/astrology/panchangTimes.ts for why the two are computed separately.`
+        );
+      }
+    };
+    compare("Sun", sun?.siderealLongitude, panchang.sourceLongitudes.sunSidereal);
+    compare("Moon", moon?.siderealLongitude, panchang.sourceLongitudes.moonSidereal);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    warnings.push(`Panchang not computed: ${message}`);
+  }
+
   const chart = buildChart(ascendant, planets);
   const cuspalChart = buildCuspalChart(ascendant, planets, cuspsSidereal);
   const bhavaChalitChart = buildBhavaChalitChart(ascendant, planets, cuspsSidereal);
@@ -277,6 +338,9 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
     cuspalChart,
     bhavaChalitChart,
     navamsaChart,
+    ashtakavarga: av.result,
+    dasha,
+    panchang,
     jplRequests,
     warnings,
   };
