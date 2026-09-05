@@ -14,8 +14,8 @@ The project is a calculation and comparison tool, not a prediction or interpreta
 | Language | TypeScript, strict mode |
 | UI | React 19, Tailwind CSS 4, Radix UI primitives, Lucide icons |
 | Validation | Zod |
-| Primary ephemeris | NASA/JPL Horizons HTTP API |
-| Alternate ephemeris | Swiss Ephemeris via `sweph` in Moshier mode |
+| Primary ephemeris | Swiss Ephemeris via `sweph` in Moshier mode (Sun, Moon, 8 planets) |
+| Small-body ephemeris | NASA/JPL Horizons HTTP API (Chiron, X/Y/Z) |
 | Geocoding | OpenStreetMap Nominatim (server-side proxy) |
 | Export | `jspdf`, `jspdf-autotable`, plus native SVG-to-canvas rasterization |
 | Testing | Vitest |
@@ -81,9 +81,8 @@ __tests__/                           Unit and integration tests
 1. Enter birth date, local birth time, location, IANA timezone, and optional elevation.
 2. Optionally use an Indian pincode to resolve the location coordinates through Nominatim.
 3. Choose geocentric or topocentric calculation mode.
-4. Choose JPL Horizons or Swiss Ephemeris as the planetary source.
-5. Choose Krishnamurti/KP (the UI default) or Lahiri ayanamsa.
-6. Select the objects to calculate and run the natal chart.
+4. Choose Krishnamurti/KP (the UI default) or Lahiri ayanamsa. The ephemeris source is not a user choice — it is selected per object by capability.
+5. Select the objects to calculate and run the natal chart.
 7. Review planetary positions, the North Indian charts, cusps, calculation details and JPL debug information.
 8. Review the Panchang for the birth moment, browse the Vimshottari Dasha tree down to Sookshma level, and inspect Sarvashtakavarga, the Bhinnashtakavargas, and the Prastara matrix of any planet.
 9. Optionally create a transit chart. Transit objects are placed into the calculated natal houses and natal cusps; the endpoint does not calculate a competing transit Ascendant.
@@ -101,7 +100,7 @@ The pipeline performs the following work:
 2. Computes Julian Day (UT).
 3. Calculates the tropical Ascendant using GMST, local sidereal time, mean obliquity, and spherical astronomy; it then converts the result to sidereal longitude.
 4. Calculates Placidus tropical cusps, converts them to sidereal coordinates, and records any individual Equal-house fallback at circumpolar latitudes.
-5. Fetches selected provider-backed targets sequentially, then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
+5. Fetches selected provider-backed targets sequentially — Swiss Ephemeris locally for the Sun, Moon and planets, JPL Horizons over the network for Chiron and X/Y/Z — then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
 6. Derives Rahu and Ketu from the mean-node formula.
 7. Builds Whole Sign, Cuspal, Bhava Chalit, and Navamsa charts.
 8. Derives Ashtakavarga, Vimshottari Dasha, and Panchang (see "Ashtakavarga, Dasha, and Panchang" below). None of these issues a second provider request; the first two read the sidereal longitudes already computed, and Panchang recomputes only the Sun and Moon locally.
@@ -211,9 +210,27 @@ The common provider contract is in `lib/ephemeris/provider.ts`. New providers im
 
 | Provider | Selection | Coverage and behavior |
 | --- | --- | --- |
-| JPL Horizons | `jpl`, default | Live NASA/JPL position data. Small-body identifiers are verified through `horizons_lookup.api` before calculation. Supports all configured provider-backed targets. |
-| Swiss Ephemeris | `swiss` | Local Moshier-mode calculation for Sun, Moon, and eight planets. Does not provide Chiron or X/Y/Z in the zero-configuration setup; each unsupported target produces a warning. |
+| Hybrid | `hybrid`, **default** | Routes by capability: Swiss Ephemeris for the Sun, Moon and eight planets; JPL Horizons for Chiron and the X/Y/Z small bodies. Not user-selectable — see "Mixing Swiss Ephemeris and JPL safely" below. |
+| Swiss Ephemeris | `swiss` | Local Moshier-mode calculation for Sun, Moon, and eight planets only. Chiron and X/Y/Z each produce an honest warning rather than a position. |
+| JPL Horizons | `jpl` | Live NASA/JPL position data for every target. Small-body identifiers are verified through `horizons_lookup.api` before calculation. |
 | Mock provider | `mock` | Explicitly selected development data only, labelled as demo data. It is never a silent fallback. |
+
+### Mixing Swiss Ephemeris and JPL safely
+
+Two ephemerides may only be combined if both are asked for the same quantity, in the same frame, from the same origin. A mismatch produces a silent constant offset that looks like a plausible position. All three are matched, each enforced in one place:
+
+| Requirement | Swiss Ephemeris | JPL Horizons |
+| --- | --- | --- |
+| Quantity and plane | `calc_ut()` with no frame flags returns apparent ecliptic longitude/latitude | `EPHEM_TYPE=OBSERVER` with `QUANTITIES=31` (ObsEcLon/ObsEcLat), not R.A./Dec |
+| Equinox | Ecliptic of date (SEFLG_J2000 is never passed) | True ecliptic and equinox of date |
+| Origin, geocentric | Library default geocentre | `CENTER=500@399` |
+| Origin, topocentric | `set_topo()` + `SEFLG_TOPOCTR` | `CENTER=coord@399` with `SITE_COORD` |
+
+Both sources therefore return TROPICAL positions. The sidereal conversion happens later and exactly once, in `runKundliPipeline()`, which subtracts the ayanamsa computed for that chart's Julian Day from every object identically regardless of its source — so a sidereal mismatch between providers is impossible by construction, because no provider is ever handed an ayanamsa.
+
+This is verified empirically, not only by inspection: for Mars at 1986-01-01 02:00 UTC, geocentric, Swiss Ephemeris gives ecliptic longitude 220.6217112° and JPL Horizons gives 220.6216952° — a difference of **0.058 arcseconds** (latitude differs by 0.013"). A frame mismatch (J2000 versus of-date) would show as roughly 0.19° — about 690 arcseconds — for that epoch.
+
+An alternative would be to give Swiss Ephemeris the small bodies' orbital elements via `seorbel.txt` and compute everything in one library. That is not done here: it means shipping hand-entered elements whose epoch goes stale, and integrating them locally instead of reading JPL's own numerically integrated solution for the same body. For a tool whose purpose is validating positions, querying the authoritative source is worth more than collapsing to one library.
 
 Providers are wrapped by `CachingEphemerisProvider`, which caches server-side results by target, instant, mode, and observer location to avoid repeated external requests.
 

@@ -3,12 +3,12 @@ import * as React from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { DateField } from "@/components/kundli/DateField";
+import { TimeField } from "@/components/kundli/TimeField";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { CalculationMode } from "@/types/astrology";
 import { STANDARD_PLANETS, MINOR_BODIES, CHIRON } from "@/lib/jpl/targets";
 
-export type EphemerisProviderChoice = "jpl" | "swiss";
 export type AyanamsaChoice = "lahiri" | "krishnamurti";
 
 export interface BirthFormValues {
@@ -22,7 +22,6 @@ export interface BirthFormValues {
   elevation: string;
   calculationMode: CalculationMode;
   selectedTargets: string[];
-  provider: EphemerisProviderChoice;
   ayanamsa: AyanamsaChoice;
 }
 
@@ -37,7 +36,6 @@ export const DEFAULT_FORM_VALUES: BirthFormValues = {
   elevation: "14",
   calculationMode: "geocentric",
   selectedTargets: [...STANDARD_PLANETS.map((p) => p.name), "Rahu", "Ketu", CHIRON.name, ...MINOR_BODIES.map((p) => p.name)],
-  provider: "jpl",
   // KP houses (Cuspal/Bhava Chalit) are conventionally paired with the
   // Krishnamurti ayanamsa, not Lahiri — this app's default matches that.
   ayanamsa: "krishnamurti",
@@ -107,8 +105,8 @@ export function BirthDetailsForm({
             <DateField value={values.birthDate} onChange={(iso) => set("birthDate", iso)} />
           </div>
           <div className="space-y-1">
-            <Label>Time</Label>
-            <Input type="time" step={1} value={values.birthTime} onChange={(e) => set("birthTime", e.target.value)} />
+            <Label>Time (24-hour)</Label>
+            <TimeField value={values.birthTime} onChange={(t) => set("birthTime", t)} />
           </div>
         </div>
         <div className="space-y-1">
@@ -129,7 +127,7 @@ export function BirthDetailsForm({
             </Button>
           </div>
           {geocodeMessage && (
-            <p className={`text-xs ${geocodeMessage.isError ? "text-red-600" : "text-neutral-500"}`}>
+            <p className={`text-xs ${geocodeMessage.isError ? "text-afflicted" : "text-neutral-500"}`}>
               {geocodeMessage.text}
             </p>
           )}
@@ -177,36 +175,6 @@ export function BirthDetailsForm({
               Topocentric
             </label>
           </div>
-        </div>
-
-        <Separator />
-
-        <div className="space-y-1.5">
-          <Label>Planetary Source</Label>
-          <div className="flex gap-4 text-sm text-neutral-700">
-            <label className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={values.provider === "jpl"}
-                onChange={() => set("provider", "jpl")}
-              />
-              NASA/JPL Horizons (default)
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                checked={values.provider === "swiss"}
-                onChange={() => set("provider", "swiss")}
-              />
-              Swiss Ephemeris
-            </label>
-          </div>
-          {values.provider === "swiss" && (
-            <p className="text-xs text-neutral-500">
-              Moshier mode (no external ephemeris files) — Sun/Moon/8 planets only. Chiron and X/Y/Z fall back to a
-              per-object warning, not a fabricated position; switch back to JPL for those.
-            </p>
-          )}
         </div>
 
         <Separator />

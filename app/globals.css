@@ -3,17 +3,76 @@
 :root {
   --background: #fbf9f4;
   --foreground: #171717;
+
+  /* Devyakt Astrogain design tokens (ui-library/DESIGN-TOKENS.md) */
+  --color-primary-50: #eef1f6;
+  --color-primary-100: #d6dce8;
+  --color-primary-200: #b9c4d9;
+  --color-primary-300: #93a4c2;
+  --color-primary-400: #2f4a7a;
+  --color-primary-500: #1c2f54;
+  --color-primary-700: #14223e;
+  --color-primary-800: #111a30;
+  --color-primary-900: #0f1e3d;
+  --color-primary-950: #0a1428;
+
+  --color-accent-100: #f6e9c9;
+  --color-accent-400: #c99a1f;
+  --color-accent-500: #b8860b;
+  --color-accent-600: #8f6708;
+
+  --color-afflicted: #d1453b;
+  --color-afflicted-bg: #fbeae8;
+  --color-benefic: #3e8e5a;
+  --color-benefic-bg: #e9f5ee;
+  --color-neutral-status-bg: #f2f2f0;
+  --color-neutral-status-fg: #52525b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-primary-50: var(--color-primary-50);
+  --color-primary-100: var(--color-primary-100);
+  --color-primary-200: var(--color-primary-200);
+  --color-primary-300: var(--color-primary-300);
+  --color-primary-400: var(--color-primary-400);
+  --color-primary-500: var(--color-primary-500);
+  --color-primary-700: var(--color-primary-700);
+  --color-primary-800: var(--color-primary-800);
+  --color-primary-900: var(--color-primary-900);
+  --color-primary-950: var(--color-primary-950);
+
+  --color-accent-100: var(--color-accent-100);
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+
+  --color-afflicted: var(--color-afflicted);
+  --color-afflicted-bg: var(--color-afflicted-bg);
+  --color-benefic: var(--color-benefic);
+  --color-benefic-bg: var(--color-benefic-bg);
+  --color-neutral-status-bg: var(--color-neutral-status-bg);
+  --color-neutral-status-fg: var(--color-neutral-status-fg);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* ExportPdfButton renders its off-screen chart-staging nodes at
+     `left: -99999px` (position: absolute) so it can rasterize all four
+     charts regardless of which one is on screen. Absolutely-positioned
+     descendants are still counted when the browser computes the page's
+     scrollable overflow, so without this, that staging div — present
+     whenever a chart has been calculated — stretches the whole page's
+     horizontal scroll region out to x=-99999, which on a phone shows up as
+     the page allowing an endless leftward swipe into blank space. Wide
+     content that SHOULD scroll (the data tables) already manages its own
+     horizontal scrolling via each Table's own `overflow-x-auto` wrapper, so
+     this has no effect on them. */
+  overflow-x: hidden;
 }
 
 code, pre {

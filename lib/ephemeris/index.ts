@@ -2,30 +2,39 @@ import type { EphemerisProvider } from "./provider";
 import { JplHorizonsProvider } from "./jplProvider";
 import { MockEphemerisProvider } from "./mockProvider";
 import { SwissEphemerisProvider } from "./swissEphemerisProvider";
+import { HybridEphemerisProvider } from "./hybridProvider";
 import { CachingEphemerisProvider } from "./cachingProvider";
 
 /**
- * Provider factory. JplHorizonsProvider is ALWAYS the default. "swiss"
- * selects SwissEphemerisProvider — a second REAL provider, not a fallback
- * or a demo (see swissEphemerisProvider.ts for its Moshier-mode precision
- * note) — for comparing JPL vs Swiss Ephemeris on the same chart. The mock
- * provider only activates when explicitly requested — either by passing
- * providerOverride="mock" (used by a small, clearly-labeled UI toggle) or
- * the env var EPHEMERIS_PROVIDER=mock (for local UI development in
- * environments with no path to JPL). Nothing here is ever silently
- * substituted on a failure — a failure is surfaced as an error, per spec
- * section 41 ("never silently substitute fake values").
+ * Provider factory. The DEFAULT is HybridEphemerisProvider: Swiss Ephemeris
+ * for the Sun, Moon and eight planets, JPL Horizons for Chiron and the
+ * small bodies Swiss's zero-config Moshier mode cannot compute. See
+ * hybridProvider.ts for why the two are safe to combine (matched quantity,
+ * equinox-of-date and observer origin) — that reasoning is the reason this
+ * is a default rather than a user-facing choice.
+ *
+ * The single-source selections remain available for debugging and
+ * comparison, and are no longer surfaced in the UI:
+ *   "swiss" — Swiss Ephemeris alone; Chiron and X/Y/Z produce an honest
+ *             per-object warning instead of a position.
+ *   "jpl"   — JPL Horizons alone; every object over the network.
+ *   "mock"  — clearly-labelled demo data, ONLY when explicitly requested
+ *             (providerOverride or EPHEMERIS_PROVIDER=mock). Nothing is ever
+ *             silently substituted on a failure; a failure is surfaced as an
+ *             error, per spec section 41.
  */
 export function getEphemerisProvider(providerOverride?: string): EphemerisProvider {
-  const selection = providerOverride ?? process.env.EPHEMERIS_PROVIDER ?? "jpl";
+  const selection = providerOverride ?? process.env.EPHEMERIS_PROVIDER ?? "hybrid";
   const base =
     selection === "mock"
       ? new MockEphemerisProvider()
       : selection === "swiss"
       ? new SwissEphemerisProvider()
-      : new JplHorizonsProvider();
+      : selection === "jpl"
+      ? new JplHorizonsProvider()
+      : new HybridEphemerisProvider();
   return new CachingEphemerisProvider(base);
 }
 
-export { JplHorizonsProvider, MockEphemerisProvider, SwissEphemerisProvider };
+export { JplHorizonsProvider, MockEphemerisProvider, SwissEphemerisProvider, HybridEphemerisProvider };
 export type { EphemerisProvider };

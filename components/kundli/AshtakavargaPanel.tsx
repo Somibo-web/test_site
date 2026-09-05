@@ -46,11 +46,11 @@ export function AshtakavargaPanel({ ashtakavarga }: { ashtakavarga: Ashtakavarga
                   <TD>
                     {cell.rashi} <span className="text-xs text-neutral-400">({cell.rashiSanskrit})</span>
                   </TD>
-                  <TD className="font-semibold text-indigo-900">{cell.bindus}</TD>
+                  <TD className="font-semibold text-primary-900">{cell.bindus}</TD>
                   <TD>
                     <div className="h-2 w-full rounded-full bg-neutral-100">
                       <div
-                        className={`h-2 rounded-full ${cell.bindus >= 28 ? "bg-emerald-500" : cell.bindus >= 25 ? "bg-indigo-500" : "bg-amber-500"}`}
+                        className={`h-2 rounded-full ${cell.bindus >= 28 ? "bg-benefic" : cell.bindus >= 25 ? "bg-primary-500" : "bg-accent-500"}`}
                         style={{ width: `${(cell.bindus / savMax) * 100}%` }}
                       />
                     </div>
@@ -80,14 +80,14 @@ export function AshtakavargaPanel({ ashtakavarga }: { ashtakavarga: Ashtakavarga
             {ashtakavarga.bhinnashtakavarga.map((b) => (
               <TR
                 key={b.planet}
-                className={`cursor-pointer ${b.planet === planet ? "bg-indigo-50" : ""}`}
+                className={`cursor-pointer ${b.planet === planet ? "bg-primary-50" : ""}`}
                 onClick={() => setPlanet(b.planet)}
               >
                 <TD className="font-medium text-neutral-900">{b.planet}</TD>
                 {b.bindusBySign.map((n, i) => (
                   <TD
                     key={i}
-                    className={`text-center ${i === b.planetSignIndex ? "font-bold text-indigo-900" : ""}`}
+                    className={`text-center ${i === b.planetSignIndex ? "font-bold text-primary-900" : ""}`}
                     title={i === b.planetSignIndex ? `${b.planet} itself occupies ${RASHIS[i].name}` : undefined}
                   >
                     {n}
@@ -121,7 +121,7 @@ export function AshtakavargaPanel({ ashtakavarga }: { ashtakavarga: Ashtakavarga
                 type="button"
                 onClick={() => setPlanet(p)}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                  p === planet ? "bg-white text-indigo-900 shadow-sm" : "text-neutral-500"
+                  p === planet ? "bg-white text-primary-900 shadow-sm" : "text-neutral-500"
                 }`}
               >
                 {p}
@@ -149,7 +149,7 @@ export function AshtakavargaPanel({ ashtakavarga }: { ashtakavarga: Ashtakavarga
                 <TD className="font-medium text-neutral-900">{row.contributor}</TD>
                 <TD className="text-xs text-neutral-500">{row.contributorRashi}</TD>
                 {row.bindus.map((b, i) => (
-                  <TD key={i} className={`text-center ${b ? "text-indigo-900" : "text-neutral-200"}`}>
+                  <TD key={i} className={`text-center ${b ? "text-primary-900" : "text-neutral-200"}`}>
                     {b ? "●" : "·"}
                   </TD>
                 ))}
@@ -161,7 +161,7 @@ export function AshtakavargaPanel({ ashtakavarga }: { ashtakavarga: Ashtakavarga
               <TD className="text-neutral-900">Total</TD>
               <TD />
               {bav.bindusBySign.map((n, i) => (
-                <TD key={i} className="text-center text-indigo-900">
+                <TD key={i} className="text-center text-primary-900">
                   {n}
                 </TD>
               ))}

@@ -20,8 +20,8 @@ import type { KundliCalculationResult, PlanetResult } from "@/types/astrology";
 
 const LOADING_STAGES = [
   "Calculating planetary positions…",
-  "Querying JPL Horizons…",
-  "Converting to Lahiri sidereal…",
+  "Fetching small-body positions…",
+  "Converting to sidereal…",
   "Building Kundli…",
 ];
 
@@ -69,14 +69,13 @@ export default function Page() {
           calculationMode: values.calculationMode,
           place: values.place,
           selectedTargets: values.selectedTargets,
-          provider: values.provider,
           ayanamsa: values.ayanamsa,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error ?? "JPL Horizons did not return a valid position for this request.");
+        throw new Error(data.error ?? "The ephemeris did not return a valid position for this request.");
       }
       setResult(data as KundliCalculationResult);
       setSelectedPlanet((data as KundliCalculationResult).planets[0] ?? null);
@@ -116,12 +115,12 @@ export default function Page() {
       <header className="border-b border-neutral-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-indigo-950">JPL Kundli Lab</h1>
-            <p className="text-xs text-neutral-500">Planetary Position Validation &amp; Kundli Calculator</p>
+            <h1 className="text-lg font-bold tracking-tight text-primary-950">Kundali</h1>
+            <p className="text-xs text-neutral-500">Planetary Position Validation &amp; Kundali Calculator</p>
           </div>
           <div className="flex items-center gap-4 text-sm text-neutral-500">
             <nav className="hidden gap-4 sm:flex">
-              <span className="font-medium text-indigo-900">Calculator</span>
+              <span className="font-medium text-primary-900">Calculator</span>
               <span>Planetary Data</span>
               <span>About</span>
             </nav>
@@ -132,9 +131,10 @@ export default function Page() {
 
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
         <Alert variant="info">
-          Calculate a Kundli using dynamically retrieved astronomical ephemeris data. Positions shown are{" "}
-          <b>JPL-calculated ephemeris positions</b> (or, for the mean lunar node, a formula computation) for the
-          exact requested date/time — not a live telescope observation.
+          Positions are computed with <b>Swiss Ephemeris</b> for the Sun, Moon and planets, and retrieved from{" "}
+          <b>NASA/JPL Horizons</b> for Chiron and the small bodies X/Y/Z — both as apparent ecliptic longitude of
+          date, from the same observer, so they combine without an offset. Rahu/Ketu and the Ascendant are formula
+          computations. Every value is for the exact requested date/time — not a live telescope observation.
         </Alert>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
@@ -152,7 +152,7 @@ export default function Page() {
 
           <div className="space-y-6">
             {result && (
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="flex-1">
                   <BirthInfoBar result={result} />
                 </div>
@@ -178,7 +178,7 @@ export default function Page() {
                 </Card>
 
                 <Card>
-                  <CardHeader className="flex-row items-start justify-between">
+                  <CardHeader className="flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <CardTitle>
                         {secondChart === "cuspal" ? "Cuspal Chart" : secondChart === "bhava" ? "Bhava Chalit Chart" : "Navamsa Chart — D9"}
@@ -189,14 +189,14 @@ export default function Page() {
                         {secondChart === "navamsa" && "D9 divisional chart, Whole-Sign style."}
                       </CardDescription>
                     </div>
-                    <div className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-xs">
+                    <div className="flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 text-xs">
                       {(["cuspal", "bhava", "navamsa"] as const).map((opt) => (
                         <button
                           key={opt}
                           type="button"
                           onClick={() => setSecondChart(opt)}
                           className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                            secondChart === opt ? "bg-white text-indigo-900 shadow-sm" : "text-neutral-500"
+                            secondChart === opt ? "bg-white text-primary-900 shadow-sm" : "text-neutral-500"
                           }`}
                         >
                           {opt === "cuspal" ? "Cuspal" : opt === "bhava" ? "Bhava Chalit" : "Navamsa"}
@@ -264,7 +264,6 @@ export default function Page() {
                   <TransitPanel
                     natalResult={result}
                     birthDetails={result.birthDetails}
-                    provider={values.provider}
                     ayanamsa={values.ayanamsa}
                   />
                 </CardContent>
@@ -353,7 +352,7 @@ export default function Page() {
             {result && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Raw JPL Request / Response</CardTitle>
+                  <CardTitle>Ephemeris Requests &amp; Raw Responses</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <JplDebugPanel result={result} />

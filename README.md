@@ -1,11 +1,13 @@
-# JPL Kundli Lab
+# Kundali
 
-A technical validation tool: enter birth details, fetch planetary and
-small-body positions dynamically from **NASA/JPL Horizons**, convert them
-to **Lahiri sidereal** coordinates, calculate **Rashi / Nakshatra / Pada**
-and **KP Star/Sub/Sub-Sub Lord**, and render a **North Indian style
-Kundli** — with every intermediate value visible, so the result can be
-checked, field by field, against any reference chart.
+A technical validation tool: enter birth details, compute planetary
+positions with **Swiss Ephemeris** and fetch small-body positions from
+**NASA/JPL Horizons**, convert them to **sidereal** coordinates (Lahiri or
+Krishnamurti/KP), calculate **Rashi / Nakshatra / Pada** and **KP
+Star/Sub/Sub-Sub Lord**, plus **Panchang**, **Vimshottari Dasha** and
+**Ashtakavarga**, and render a **North Indian style Kundali** — with every
+intermediate value visible, so the result can be checked, field by field,
+against any reference chart.
 
 This is a calculation-validation prototype, not a predictions/interpretation
 product.
@@ -95,7 +97,7 @@ normalize(tropicalLongitude - ayanamsa)`. The method string is included in
 every API response (`ayanamsa.method`) so a discrepancy against a reference
 chart is traceable to its source. For arcsecond-level agreement with
 Swiss Ephemeris's own Lahiri mode, swap this module for a direct Swiss
-Ephemeris call (see §14, "Adding another ephemeris provider").
+Ephemeris call (see §15, "Adding another ephemeris provider").
 
 ## 5. Rashi / Nakshatra / Pada
 
@@ -207,7 +209,7 @@ npm run start
 | Variable | Default | Purpose |
 |---|---|---|
 | `JPL_HORIZONS_BASE_URL` | `https://ssd.jpl.nasa.gov/api/horizons.api` | Override only if JPL changes endpoints or you proxy the request. |
-| `EPHEMERIS_PROVIDER` | `jpl` | `jpl` (real, default) or `mock` (DEMO DATA — NOT JPL, for UI dev without network access). |
+| `EPHEMERIS_PROVIDER` | `hybrid` | `hybrid` (default: Swiss for the Sun/Moon/planets, JPL for Chiron and X/Y/Z), `swiss`, `jpl`, or `mock` (DEMO DATA — NOT REAL, for UI dev without network access). |
 
 No API key is required or invented for the public Horizons endpoint.
 
@@ -259,7 +261,50 @@ Pings Horizons for the Sun's current position. Response:
 `{ "connected": true|false, "requestUrl": "...", "latencyMs": 123, "error"?: "..." }`.
 Drives the header's "JPL Connected / JPL Offline" badge.
 
-## 13. JPL fair-use considerations
+## 13. Which ephemeris answers for which object
+
+The ephemeris source is **not a user choice** — it is selected per object by
+capability (`lib/ephemeris/hybridProvider.ts`):
+
+| Object | Source |
+| --- | --- |
+| Sun, Moon, Mercury … Pluto | Swiss Ephemeris, locally, no network |
+| Chiron, 2007 RH283 (X), 1999 JV127 (Y), 2008 FC76 (Z) | JPL Horizons, over the network |
+| Rahu / Ketu | Neither — formula-derived (`lib/astrology/nodes.ts`) |
+| Ascendant, cusps | Neither — formula-derived (`ascendant.ts`, `cusps.ts`) |
+
+Offering the choice in the UI meant one branch always produced warnings
+instead of positions: Swiss's zero-config Moshier mode has no small-body
+ephemeris, and routing the Sun through JPL costs a network round-trip for a
+number the machine can compute exactly.
+
+**Mixing two ephemerides is only valid if both are asked for the same
+quantity, in the same frame, from the same origin.** All three are matched:
+
+| Requirement | Swiss Ephemeris | JPL Horizons |
+| --- | --- | --- |
+| Quantity/plane | `calc_ut()` with no frame flags → apparent ecliptic lon/lat | `EPHEM_TYPE=OBSERVER`, `QUANTITIES=31` (ObsEcLon/ObsEcLat), not R.A./Dec |
+| Equinox | Ecliptic of date (`SEFLG_J2000` never passed) | True ecliptic and equinox of date |
+| Origin (geocentric) | Library default geocentre | `CENTER=500@399` |
+| Origin (topocentric) | `set_topo()` + `SEFLG_TOPOCTR` | `CENTER=coord@399` + `SITE_COORD` |
+
+Both are therefore **tropical**. The sidereal conversion happens once, in
+`runKundliPipeline()`, subtracting the same per-Julian-Day ayanamsa from
+every object regardless of source — so no provider is ever handed an
+ayanamsa and a sidereal mismatch between them is impossible by construction.
+
+Verified empirically, not just by inspection — Mars, 1986-01-01 02:00 UTC,
+geocentric: Swiss gives 220.6217112°, JPL gives 220.6216952°, a difference of
+**0.058 arcseconds**. A J2000-vs-of-date frame mismatch would show as roughly
+0.19° (~690″) at that epoch.
+
+Swiss Ephemeris could instead compute the small bodies from orbital elements
+in `seorbel.txt`, putting everything behind one library. That is deliberately
+not done: it means shipping hand-entered elements whose epoch goes stale and
+integrating them locally, rather than reading JPL's own numerically
+integrated solution for the same body.
+
+## 14. JPL fair-use considerations
 
 Per Horizons' documented policy: only one request in flight at a time, no
 simultaneous bursts. `JplHorizonsProvider.getPositions()` and
@@ -269,7 +314,7 @@ in-memory (server-side, TTL-bounded, keyed by target + UTC time + mode +
 coordinates) so repeat requests for the same exact position don't hit
 Horizons again.
 
-## 14. Adding another ephemeris provider
+## 15. Adding another ephemeris provider
 
 Implement `EphemerisProvider` (`lib/ephemeris/provider.ts`):
 
@@ -285,7 +330,7 @@ Wire it into the factory in `lib/ephemeris/index.ts`. Nothing else in the
 app needs to change — `lib/kundli/pipeline.ts` only depends on the
 interface, not on any concrete provider.
 
-## 15. Testing
+## 16. Testing
 
 ```bash
 npm run test        # vitest — unit tests + one integration test
@@ -301,7 +346,7 @@ integration test parsing a real captured Horizons OBSERVER response fixture
 end-to-end, and small-body identity lookup (`horizons_lookup.api`) against
 captured real response fixtures. 34 tests total, all passing as of this build.
 
-## 16. JPL precision verification (2026-08-26)
+## 17. JPL precision verification (2026-08-26)
 
 Per the "JPL Horizons Precise Planet and Minor Planet Position Integration"
 spec, this section is the required verification report: live JPL Horizons

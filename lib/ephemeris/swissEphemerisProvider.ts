@@ -58,6 +58,20 @@ const SWISS_BODY_BY_NAME: Record<string, number> = {
 export class SwissEphemerisProvider implements EphemerisProvider {
   readonly name = "Swiss Ephemeris";
 
+  /** The object names this provider can actually compute in Moshier mode. */
+  static readonly SUPPORTED_NAMES: readonly string[] = Object.keys(SWISS_BODY_BY_NAME);
+
+  /**
+   * Whether this provider covers `target`. Exposed so a composite provider
+   * (lib/ephemeris/hybridProvider.ts) can route by capability instead of
+   * calling getPosition() and catching the thrown "unsupported_object" —
+   * routing on an exception would make a genuine Swiss failure
+   * indistinguishable from "not covered here".
+   */
+  supportsTarget(target: PlanetTarget): boolean {
+    return SWISS_BODY_BY_NAME[target.name] !== undefined;
+  }
+
   async getPosition(
     target: PlanetTarget,
     utcDateTime: string,

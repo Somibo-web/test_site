@@ -22,9 +22,9 @@ export function CalculationDetails({
       </div>
       <Tabs defaultValue="jpl">
         <TabsList>
-          <TabsTrigger value="jpl">JPL Data</TabsTrigger>
+          <TabsTrigger value="jpl">Source Data</TabsTrigger>
           <TabsTrigger value="tropical">Tropical</TabsTrigger>
-          <TabsTrigger value="sidereal">Lahiri Sidereal</TabsTrigger>
+          <TabsTrigger value="sidereal">Sidereal</TabsTrigger>
           <TabsTrigger value="rashi">Rashi</TabsTrigger>
           <TabsTrigger value="nakshatra">Nakshatra</TabsTrigger>
           <TabsTrigger value="pada">Pada</TabsTrigger>
@@ -37,7 +37,7 @@ export function CalculationDetails({
           <Row k="Latitude (ecliptic)" v={p.rawLatitude != null ? `${p.rawLatitude.toFixed(6)}°` : "n/a"} />
           {p.jplRequestUrl && <Row k="Request URL" v={p.jplRequestUrl} mono />}
           {p.notes?.map((n, i) => (
-            <p key={i} className="text-xs text-amber-700">
+            <p key={i} className="text-xs text-accent-600">
               {n}
             </p>
           ))}
@@ -48,7 +48,7 @@ export function CalculationDetails({
         </TabsContent>
 
         <TabsContent value="sidereal" className="space-y-1 text-sm text-neutral-700">
-          <Row k="Lahiri ayanamsa used" v={`${p.ayanamsa.toFixed(6)}°`} />
+          <Row k="Ayanamsa used" v={`${p.ayanamsa.toFixed(6)}°`} />
           <Row k="Sidereal longitude" v={`${p.siderealLongitude.toFixed(6)}°`} />
           <Row k="Method" v={result.ayanamsa.method} />
         </TabsContent>

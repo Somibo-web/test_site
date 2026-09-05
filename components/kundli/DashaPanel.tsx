@@ -40,22 +40,22 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
       </div>
 
       {dasha.currentChain.length > 0 && (
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-          <div className="text-[11px] uppercase tracking-wide text-indigo-500">
+        <div className="rounded-lg border border-primary-200 bg-primary-50 p-3">
+          <div className="text-[11px] uppercase tracking-wide text-primary-500">
             Running at {formatInTimeZone(new Date(dasha.asOfUtc), timezone, `${DISPLAY_DATE_PATTERN} HH:mm`)}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {dasha.currentChain.map((p, i) => (
               <React.Fragment key={p.levelName}>
-                {i > 0 && <span className="text-indigo-300">›</span>}
-                <span className="text-sm font-semibold text-indigo-900">
+                {i > 0 && <span className="text-primary-300">›</span>}
+                <span className="text-sm font-semibold text-primary-900">
                   {p.lord}
-                  <span className="ml-1 text-[11px] font-normal text-indigo-500">{p.levelName}</span>
+                  <span className="ml-1 text-[11px] font-normal text-primary-500">{p.levelName}</span>
                 </span>
               </React.Fragment>
             ))}
           </div>
-          <div className="mt-1 text-xs text-indigo-700">
+          <div className="mt-1 text-xs text-primary-700">
             {dasha.currentChain.map((p) => `${p.levelName}: ${fmt(p.startUtc)} → ${fmt(p.endUtc)}`).join(" · ")}
           </div>
         </div>
@@ -173,7 +173,7 @@ function PeriodRow({
   const years = period.durationDays / 365.25;
   return (
     <TR
-      className={`${onToggle ? "cursor-pointer" : ""} ${running ? "bg-indigo-50/60" : indent > 0 ? "bg-neutral-50/50" : ""}`}
+      className={`${onToggle ? "cursor-pointer" : ""} ${running ? "bg-primary-50/60" : indent > 0 ? "bg-neutral-50/50" : ""}`}
       onClick={onToggle}
     >
       <TD className="text-xs text-neutral-500">
@@ -182,7 +182,7 @@ function PeriodRow({
           {period.levelName}
         </span>
       </TD>
-      <TD className={`font-medium ${running ? "text-indigo-900" : "text-neutral-900"}`}>
+      <TD className={`font-medium ${running ? "text-primary-900" : "text-neutral-900"}`}>
         {period.lord}
         {running && (
           <Badge variant="ok" className="ml-2">

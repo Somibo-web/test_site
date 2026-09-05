@@ -11,9 +11,9 @@ export function Alert({
       role="alert"
       className={cn(
         "rounded-lg border px-4 py-3 text-sm leading-relaxed",
-        variant === "info" && "border-indigo-200 bg-indigo-50 text-indigo-900",
-        variant === "warn" && "border-amber-200 bg-amber-50 text-amber-900",
-        variant === "error" && "border-rose-200 bg-rose-50 text-rose-900",
+        variant === "info" && "border-primary-100 bg-primary-50 text-primary-900",
+        variant === "warn" && "border-accent-100 bg-accent-100 text-accent-600",
+        variant === "error" && "border-afflicted-bg bg-afflicted-bg text-afflicted",
         className
       )}
       {...props}

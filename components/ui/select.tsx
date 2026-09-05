@@ -11,7 +11,7 @@ export function SelectTrigger({ className, children, ...props }: React.Component
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-10 w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-indigo-800/40",
+        "flex h-10 w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary-800/40",
         className
       )}
       {...props}
@@ -43,14 +43,14 @@ export function SelectItem({ className, children, ...props }: React.ComponentPro
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-7 pr-3 text-sm text-neutral-800 outline-none data-[highlighted]:bg-indigo-50",
+        "relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-7 pr-3 text-sm text-neutral-800 outline-none data-[highlighted]:bg-primary-50",
         className
       )}
       {...props}
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="h-3.5 w-3.5 text-indigo-800" />
+          <Check className="h-3.5 w-3.5 text-primary-800" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

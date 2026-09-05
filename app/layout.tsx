@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "JPL Kundli Lab",
-  description: "Planetary Position Validation & Kundli Calculator — dynamically sourced from NASA/JPL Horizons.",
+  title: "Kundali",
+  description: "Planetary Position Validation & Kundali Calculator — Swiss Ephemeris, with NASA/JPL Horizons for small bodies.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

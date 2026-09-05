@@ -78,7 +78,7 @@ export function PanchangPanel({ panchang }: { panchang: PanchangResult }) {
           {angas.map((a) => (
             <TR key={a.limb}>
               <TD className="font-medium text-neutral-900">{a.limb}</TD>
-              <TD className="font-semibold text-indigo-900">{a.value}</TD>
+              <TD className="font-semibold text-primary-900">{a.value}</TD>
               <TD className="whitespace-nowrap text-xs">{a.span.startLocal ?? "—"}</TD>
               <TD className="whitespace-nowrap text-xs">{a.span.endLocal ?? "—"}</TD>
               <TD className="text-xs text-neutral-500">{a.detail}</TD>

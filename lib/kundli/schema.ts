@@ -15,7 +15,7 @@ export const kundliRequestSchema = z.object({
   place: z.string().optional(),
   selectedTargets: z.array(z.string()).optional(),
   includeMinorBodies: z.boolean().optional(),
-  provider: z.enum(["jpl", "swiss", "mock"]).optional(),
+  provider: z.enum(["hybrid", "jpl", "swiss", "mock"]).optional(),
   ayanamsa: z.enum(["lahiri", "krishnamurti"]).optional(),
 });
 
@@ -60,7 +60,7 @@ export const transitRequestSchema = z.object({
   natalCuspsSidereal: z.array(z.number()).length(12, "natalCuspsSidereal must have exactly 12 values"),
   selectedTargets: z.array(z.string()).optional(),
   includeMinorBodies: z.boolean().optional(),
-  provider: z.enum(["jpl", "swiss", "mock"]).optional(),
+  provider: z.enum(["hybrid", "jpl", "swiss", "mock"]).optional(),
   ayanamsa: z.enum(["lahiri", "krishnamurti"]).optional(),
 });
 

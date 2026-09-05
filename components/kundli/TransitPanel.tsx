@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Input, Label } from "@/components/ui/input";
 import { DateField } from "@/components/kundli/DateField";
+import { TimeField } from "@/components/kundli/TimeField";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { KundliChart } from "@/components/kundli/KundliChart";
@@ -36,12 +37,10 @@ function nowPartsInTimezone(timezone: string) {
 export function TransitPanel({
   natalResult,
   birthDetails,
-  provider,
   ayanamsa,
 }: {
   natalResult: KundliCalculationResult;
   birthDetails: BirthDetails;
-  provider: "jpl" | "swiss";
   ayanamsa: "lahiri" | "krishnamurti";
 }) {
   const [dateTime, setDateTime] = React.useState(() => nowPartsInTimezone(birthDetails.timezone));
@@ -78,7 +77,6 @@ export function TransitPanel({
           calculationMode: birthDetails.calculationMode,
           natalAscendant: natalResult.ascendant,
           natalCuspsSidereal: natalResult.cusps.map((c) => c.siderealLongitude),
-          provider,
           ayanamsa,
         }),
       });
@@ -111,8 +109,8 @@ export function TransitPanel({
           <DateField value={dateTime.date} onChange={(iso) => setDateTime((d) => ({ ...d, date: iso }))} />
         </div>
         <div className="space-y-1">
-          <Label>Transit Time</Label>
-          <Input type="time" step={1} value={dateTime.time} onChange={(e) => setDateTime((d) => ({ ...d, time: e.target.value }))} />
+          <Label>Transit Time (24-hour)</Label>
+          <TimeField value={dateTime.time} onChange={(time) => setDateTime((d) => ({ ...d, time }))} />
         </div>
         <div className="space-y-1">
           <Label>Timezone (IANA)</Label>

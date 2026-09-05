@@ -29,7 +29,7 @@ export function JplDebugPanel({ result }: { result: KundliCalculationResult }) {
     <div className="space-y-4">
       <div>
         <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-          JPL Requests Made ({result.jplRequests.length})
+          Live ephemeris requests ({result.jplRequests.length})
         </div>
         <ul className="space-y-1 text-xs text-neutral-600">
           {result.jplRequests.map((r, i) => (
@@ -37,7 +37,7 @@ export function JplDebugPanel({ result }: { result: KundliCalculationResult }) {
               [{r.ephemType}] {r.target}: {r.url}
             </li>
           ))}
-          {result.jplRequests.length === 0 && <li>No live JPL requests were made for this result.</li>}
+          {result.jplRequests.length === 0 && <li>No live ephemeris requests were made — every object in this chart was computed locally.</li>}
         </ul>
       </div>
 
