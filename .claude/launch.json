@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "admin-portal",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "C:\\Users\\rakhy\\Downloads\\devyakt_phase1\\admin-portal"],
+      "port": 5174
+    }
+  ]
+}

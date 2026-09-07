@@ -111,9 +111,9 @@ export default function Page() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fbf9f4] text-neutral-900">
+    <div className={`min-h-screen bg-[#fbf9f4] text-neutral-900 ${result ? "overflow-x-auto" : "overflow-x-hidden"}`}>
       <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div className="flex max-w-7xl items-center justify-between pr-6 py-4">
           <div>
             <h1 className="text-lg font-bold tracking-tight text-primary-950">Kundali</h1>
             <p className="text-xs text-neutral-500">Planetary Position Validation &amp; Kundali Calculator</p>
@@ -129,7 +129,7 @@ export default function Page() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+      <main className="max-w-7xl space-y-6 pr-6 py-8">
         <Alert variant="info">
           Positions are computed with <b>Swiss Ephemeris</b> for the Sun, Moon and planets, and retrieved from{" "}
           <b>NASA/JPL Horizons</b> for Chiron and the small bodies X/Y/Z — both as apparent ecliptic longitude of
@@ -138,7 +138,7 @@ export default function Page() {
         </Alert>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
-          <div className="space-y-6">
+          <div className="space-y-6 lg:sticky lg:top-8 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto lg:overflow-x-hidden">
             <BirthDetailsForm
               values={values}
               onChange={setValues}
