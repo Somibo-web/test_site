@@ -40,9 +40,9 @@ export const NODES: PlanetTarget[] = [
  * reference chart.
  */
 export const MINOR_BODIES: PlanetTarget[] = [
-  { name: "2007 RH283", label: "X", designation: "2007 RH283", type: "small-body" },
-  { name: "1999 JV127", label: "Y", designation: "1999 JV127", type: "small-body" },
-  { name: "2008 FC76", label: "Z", designation: "2008 FC76", type: "small-body" },
+  { name: "2007 RH283", label: "Kuber", designation: "2007 RH283", type: "small-body" },
+  { name: "1999 JV127", label: "Vishwakerma", designation: "1999 JV127", type: "small-body" },
+  { name: "2008 FC76", label: "Manmatha", designation: "2008 FC76", type: "small-body" },
 ];
 
 /**

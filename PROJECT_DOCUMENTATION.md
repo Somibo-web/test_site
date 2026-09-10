@@ -15,7 +15,7 @@ The project is a calculation and comparison tool, not a prediction or interpreta
 | UI | React 19, Tailwind CSS 4, Radix UI primitives, Lucide icons |
 | Validation | Zod |
 | Primary ephemeris | Swiss Ephemeris via `sweph` in Moshier mode (Sun, Moon, 8 planets) |
-| Small-body ephemeris | NASA/JPL Horizons HTTP API (Chiron, X/Y/Z) |
+| Small-body ephemeris | NASA/JPL Horizons HTTP API (Chiron, Kuber/Vishwakerma/Manmatha) |
 | Geocoding | OpenStreetMap Nominatim (server-side proxy) |
 | Export | `jspdf`, `jspdf-autotable`, plus native SVG-to-canvas rasterization |
 | Testing | Vitest |
@@ -36,7 +36,7 @@ For a birth time and location, the application calculates:
 - Vimshottari Dasha from the birth Moon, expandable to Sookshma level.
 - Panchang for the birth moment: the five angas with start/end times, sunrise/sunset/moonrise/moonset, and the sunrise-based day divisions.
 
-The selectable targets are the Sun, Moon, Mercury through Pluto, Rahu, Ketu, Chiron, and three configured small bodies: `2007 RH283` (X), `1999 JV127` (Y), and `2008 FC76` (Z).
+The selectable targets are the Sun, Moon, Mercury through Pluto, Rahu, Ketu, Chiron, and three configured small bodies: `2007 RH283` (Kuber), `1999 JV127` (Vishwakerma), and `2008 FC76` (Manmatha).
 
 Rahu and Ketu are formula-derived mean lunar nodes; they are not queried from JPL or Swiss Ephemeris. The Ascendant is also formula-derived rather than an ephemeris target.
 
@@ -85,7 +85,7 @@ __tests__/                           Unit and integration tests
 5. Select the objects to calculate and run the natal chart.
 7. Review planetary positions, the North Indian charts, cusps, calculation details and JPL debug information.
 8. Review the Panchang for the birth moment, browse the Vimshottari Dasha tree down to Sookshma level, and inspect Sarvashtakavarga, the Bhinnashtakavargas, and the Prastara matrix of any planet.
-9. Optionally create a transit chart. Transit objects are placed into the calculated natal houses and natal cusps; the endpoint does not calculate a competing transit Ascendant.
+9. Optionally create a transit chart, at the bottom of the results column. The transit form takes its own date/time/timezone plus an independently editable place, latitude and longitude (defaulting to the natal birth details). Transit objects are placed into the calculated natal houses and natal cusps; the endpoint does not calculate a competing transit Ascendant. The transit chart itself has the same Whole Sign / Cuspal / Bhava Chalit / Navamsa tab switcher as the natal chart, and once calculated, its planetary positions also appear as a "Transit" tab next to "Natal" in the Planetary Positions card.
 10. Export the currently rendered result to PDF from the dashboard. The PDF carries the four charts, the cusp and planetary tables, the Panchang, the Dasha table, and the full Ashtakavarga including every Prastara matrix.
 
 ## Calculation Pipeline
@@ -100,7 +100,7 @@ The pipeline performs the following work:
 2. Computes Julian Day (UT).
 3. Calculates the tropical Ascendant using GMST, local sidereal time, mean obliquity, and spherical astronomy; it then converts the result to sidereal longitude.
 4. Calculates Placidus tropical cusps, converts them to sidereal coordinates, and records any individual Equal-house fallback at circumpolar latitudes.
-5. Fetches selected provider-backed targets sequentially — Swiss Ephemeris locally for the Sun, Moon and planets, JPL Horizons over the network for Chiron and X/Y/Z — then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
+5. Fetches selected provider-backed targets sequentially — Swiss Ephemeris locally for the Sun, Moon and planets, JPL Horizons over the network for Chiron and Kuber/Vishwakerma/Manmatha — then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
 6. Derives Rahu and Ketu from the mean-node formula.
 7. Builds Whole Sign, Cuspal, Bhava Chalit, and Navamsa charts.
 8. Derives Ashtakavarga, Vimshottari Dasha, and Panchang (see "Ashtakavarga, Dasha, and Panchang" below). None of these issues a second provider request; the first two read the sidereal longitudes already computed, and Panchang recomputes only the Sun and Moon locally.
@@ -210,8 +210,8 @@ The common provider contract is in `lib/ephemeris/provider.ts`. New providers im
 
 | Provider | Selection | Coverage and behavior |
 | --- | --- | --- |
-| Hybrid | `hybrid`, **default** | Routes by capability: Swiss Ephemeris for the Sun, Moon and eight planets; JPL Horizons for Chiron and the X/Y/Z small bodies. Not user-selectable — see "Mixing Swiss Ephemeris and JPL safely" below. |
-| Swiss Ephemeris | `swiss` | Local Moshier-mode calculation for Sun, Moon, and eight planets only. Chiron and X/Y/Z each produce an honest warning rather than a position. |
+| Hybrid | `hybrid`, **default** | Routes by capability: Swiss Ephemeris for the Sun, Moon and eight planets; JPL Horizons for Chiron and the Kuber/Vishwakerma/Manmatha small bodies. Not user-selectable — see "Mixing Swiss Ephemeris and JPL safely" below. |
+| Swiss Ephemeris | `swiss` | Local Moshier-mode calculation for Sun, Moon, and eight planets only. Chiron and Kuber/Vishwakerma/Manmatha each produce an honest warning rather than a position. |
 | JPL Horizons | `jpl` | Live NASA/JPL position data for every target. Small-body identifiers are verified through `horizons_lookup.api` before calculation. |
 | Mock provider | `mock` | Explicitly selected development data only, labelled as demo data. It is never a silent fallback. |
 
@@ -332,7 +332,7 @@ The project uses Vitest with the Node environment and the `@/` alias mapped to t
 - Swiss Moshier mode intentionally has narrower object coverage than JPL. It does not manufacture small-body values.
 - Placidus intermediate cusps may be undefined at high/circumpolar latitudes; the result flags any per-cusp Equal-house fallback.
 - The client never calls JPL directly; server routes mediate all external ephemeris and geocoding calls.
-- The configured X/Y/Z bodies are technical target mappings, not an assertion that they have established Vedic-astrology meanings. Treat them as externally verified astronomical objects only.
+- The configured Kuber/Vishwakerma/Manmatha bodies (JPL designations `2007 RH283`, `1999 JV127`, `2008 FC76`, formerly labeled X/Y/Z) are technical target mappings, not an assertion that they have established Vedic-astrology meanings. Treat them as externally verified astronomical objects only.
 
 ## Extending the Project
 

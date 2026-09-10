@@ -16,7 +16,8 @@ import { DashaPanel } from "@/components/kundli/DashaPanel";
 import { AshtakavargaPanel } from "@/components/kundli/AshtakavargaPanel";
 import { JplDebugPanel } from "@/components/kundli/JplDebugPanel";
 import { JplStatusBadge } from "@/components/kundli/JplStatusBadge";
-import type { KundliCalculationResult, PlanetResult } from "@/types/astrology";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import type { KundliCalculationResult, PlanetResult, TransitResult } from "@/types/astrology";
 
 const LOADING_STAGES = [
   "Calculating planetary positions…",
@@ -34,11 +35,15 @@ export default function Page() {
   const [selectedPlanet, setSelectedPlanet] = React.useState<PlanetResult | null>(null);
   const [showRawJson, setShowRawJson] = React.useState(false);
   const [secondChart, setSecondChart] = React.useState<"cuspal" | "bhava" | "navamsa">("cuspal");
+  const [transitResult, setTransitResult] = React.useState<TransitResult | null>(null);
+  const [selectedTransitPlanet, setSelectedTransitPlanet] = React.useState<PlanetResult | null>(null);
 
   async function calculate(overrideTime?: { birthDate: string; birthTime: string; timezone: string }) {
     setLoading(true);
     setError(null);
     setResult(null);
+    setTransitResult(null);
+    setSelectedTransitPlanet(null);
 
     // Real (not fake) staged progress: each message corresponds to an
     // actual phase the request is about to enter.
@@ -132,9 +137,10 @@ export default function Page() {
       <main className="max-w-7xl space-y-6 pr-6 py-8">
         <Alert variant="info">
           Positions are computed with <b>Swiss Ephemeris</b> for the Sun, Moon and planets, and retrieved from{" "}
-          <b>NASA/JPL Horizons</b> for Chiron and the small bodies X/Y/Z — both as apparent ecliptic longitude of
-          date, from the same observer, so they combine without an offset. Rahu/Ketu and the Ascendant are formula
-          computations. Every value is for the exact requested date/time — not a live telescope observation.
+          <b>NASA/JPL Horizons</b> for Chiron and the small bodies Kuber/Vishwakerma/Manmatha — both as apparent
+          ecliptic longitude of date, from the same observer, so they combine without an offset. Rahu/Ketu and the
+          Ascendant are formula computations. Every value is for the exact requested date/time — not a live
+          telescope observation.
         </Alert>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
@@ -254,22 +260,6 @@ export default function Page() {
               </Card>
             )}
 
-            {result && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Transit (Gochar) Chart</CardTitle>
-                  <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses above.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <TransitPanel
-                    natalResult={result}
-                    birthDetails={result.birthDetails}
-                    ayanamsa={values.ayanamsa}
-                  />
-                </CardContent>
-              </Card>
-            )}
-
             {result?.panchang && (
               <Card>
                 <CardHeader>
@@ -321,18 +311,46 @@ export default function Page() {
               </CardHeader>
               <CardContent>
                 {result ? (
-                  <PlanetTable planets={result.planets} onInspect={setSelectedPlanet} />
+                  <Tabs defaultValue="natal">
+                    <TabsList>
+                      <TabsTrigger value="natal">Natal</TabsTrigger>
+                      <TabsTrigger value="transit" disabled={!transitResult}>
+                        Transit
+                      </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="natal">
+                      <PlanetTable planets={result.planets} onInspect={setSelectedPlanet} />
+                      {result.warnings.length > 0 && (
+                        <div className="mt-3 space-y-1">
+                          {result.warnings.map((w, i) => (
+                            <Alert key={i} variant="warn" className="text-xs">
+                              {w}
+                            </Alert>
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+                    <TabsContent value="transit">
+                      {transitResult ? (
+                        <>
+                          <PlanetTable planets={transitResult.planets} onInspect={setSelectedTransitPlanet} />
+                          {transitResult.warnings.length > 0 && (
+                            <div className="mt-3 space-y-1">
+                              {transitResult.warnings.map((w, i) => (
+                                <Alert key={i} variant="warn" className="text-xs">
+                                  {w}
+                                </Alert>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <EmptyState label="Calculate a transit below to see its planetary positions here." />
+                      )}
+                    </TabsContent>
+                  </Tabs>
                 ) : (
                   <EmptyState label="No data yet." />
-                )}
-                {result && result.warnings.length > 0 && (
-                  <div className="mt-3 space-y-1">
-                    {result.warnings.map((w, i) => (
-                      <Alert key={i} variant="warn" className="text-xs">
-                        {w}
-                      </Alert>
-                    ))}
-                  </div>
                 )}
               </CardContent>
             </Card>
@@ -380,13 +398,44 @@ export default function Page() {
                 )}
               </Card>
             )}
+
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Transit (Gochar) Chart</CardTitle>
+                  <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses above.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <TransitPanel
+                    natalResult={result}
+                    birthDetails={result.birthDetails}
+                    ayanamsa={values.ayanamsa}
+                    onTransitResult={setTransitResult}
+                  />
+                  {selectedTransitPlanet && (
+                    <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
+                      <span className="font-semibold text-neutral-900">
+                        {selectedTransitPlanet.label
+                          ? `${selectedTransitPlanet.label} · ${selectedTransitPlanet.name}`
+                          : selectedTransitPlanet.name}
+                      </span>{" "}
+                      — Whole Sign house {selectedTransitPlanet.house ?? "—"} · Cuspal house{" "}
+                      {selectedTransitPlanet.cuspalHouse ?? "—"} · Bhava Chalit house{" "}
+                      {selectedTransitPlanet.bhavaChalitHouse ?? "—"} · Navamsa {selectedTransitPlanet.navamsaRashi} ·
+                      KP {selectedTransitPlanet.kpStarLord}/{selectedTransitPlanet.kpSubLord}/
+                      {selectedTransitPlanet.kpSubSubLord}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </div>
         </div>
       </main>
 
       <footer className="border-t border-neutral-200 py-6 text-center text-xs text-neutral-400">
         Technical validation tool — not a predictions/interpretation product. See README for architecture and
-        known open questions (X/Y/Z identity).
+        known open questions (Kuber/Vishwakerma/Manmatha identity).
       </footer>
     </div>
   );

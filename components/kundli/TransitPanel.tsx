@@ -6,8 +6,10 @@ import { TimeField } from "@/components/kundli/TimeField";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { KundliChart } from "@/components/kundli/KundliChart";
-import { PlanetTable } from "@/components/kundli/PlanetTable";
-import type { BirthDetails, KundliCalculationResult, PlanetResult, TransitResult } from "@/types/astrology";
+import { CuspTable } from "@/components/kundli/CuspTable";
+import type { BirthDetails, KundliCalculationResult, TransitResult } from "@/types/astrology";
+
+type TransitChartView = "whole" | "cuspal" | "bhava" | "navamsa";
 
 function nowPartsInTimezone(timezone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -38,20 +40,30 @@ export function TransitPanel({
   natalResult,
   birthDetails,
   ayanamsa,
+  onTransitResult,
 }: {
   natalResult: KundliCalculationResult;
   birthDetails: BirthDetails;
   ayanamsa: "lahiri" | "krishnamurti";
+  /** Reports the latest transit calculation up so it can also be surfaced
+   * in the main Planetary Positions tabs, next to the natal table. */
+  onTransitResult?: (transit: TransitResult | null) => void;
 }) {
   const [dateTime, setDateTime] = React.useState(() => nowPartsInTimezone(birthDetails.timezone));
   // Independent from the natal birth timezone — a transit is often wanted
   // for the querent's CURRENT location, not their birthplace. Defaults to
   // the natal timezone (most common case) but is separately editable.
   const [timezone, setTimezone] = React.useState(birthDetails.timezone);
+  // Also independent from the natal birthplace — the querent may want the
+  // transit read for wherever they are NOW, not where they were born.
+  // Defaults to the natal place/coordinates but every field is editable.
+  const [place, setPlace] = React.useState(birthDetails.place ?? "");
+  const [latitude, setLatitude] = React.useState(String(birthDetails.latitude));
+  const [longitude, setLongitude] = React.useState(String(birthDetails.longitude));
   const [transit, setTransit] = React.useState<TransitResult | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [selectedPlanet, setSelectedPlanet] = React.useState<PlanetResult | null>(null);
+  const [chartView, setChartView] = React.useState<TransitChartView>("whole");
 
   async function calculateTransit(dt = dateTime, tz = timezone) {
     setLoading(true);
@@ -63,6 +75,13 @@ export function TransitPanel({
       setLoading(false);
       return;
     }
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setError("Latitude and longitude must be valid numbers.");
+      setLoading(false);
+      return;
+    }
     try {
       const res = await fetch("/api/kundli/transit", {
         method: "POST",
@@ -71,8 +90,8 @@ export function TransitPanel({
           transitDate: dt.date,
           transitTime: dt.time,
           timezone: tz,
-          latitude: birthDetails.latitude,
-          longitude: birthDetails.longitude,
+          latitude: lat,
+          longitude: lon,
           elevation: birthDetails.elevation,
           calculationMode: birthDetails.calculationMode,
           natalAscendant: natalResult.ascendant,
@@ -83,7 +102,7 @@ export function TransitPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Transit calculation failed.");
       setTransit(data as TransitResult);
-      setSelectedPlanet((data as TransitResult).planets[0] ?? null);
+      onTransitResult?.(data as TransitResult);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error.");
     } finally {
@@ -97,11 +116,21 @@ export function TransitPanel({
     calculateTransit(dt, timezone);
   }
 
+  const activeChart =
+    transit &&
+    (chartView === "whole"
+      ? transit.chart
+      : chartView === "cuspal"
+        ? transit.cuspalChart
+        : chartView === "bhava"
+          ? transit.bhavaChalitChart
+          : transit.navamsaChart);
+
   return (
     <div className="space-y-4">
       <p className="text-xs text-neutral-500">
-        Gochar / transit — planetary positions for the date/time below, placed into the SAME houses as the natal
-        chart above (natal Ascendant, natal cusps — never a second Ascendant for the transit moment).
+        Gochar / transit — planetary positions for the date/time and location below, placed into the SAME houses as
+        the natal chart above (natal Ascendant, natal cusps — never a second Ascendant for the transit moment).
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
@@ -116,6 +145,32 @@ export function TransitPanel({
           <Label>Timezone (IANA)</Label>
           <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Kolkata" className="w-40" />
         </div>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label>Place</Label>
+          <Input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="City, Country" className="w-48" />
+        </div>
+        <div className="space-y-1">
+          <Label>Latitude</Label>
+          <Input
+            value={latitude}
+            onChange={(e) => setLatitude(e.target.value)}
+            placeholder="28.6139"
+            inputMode="decimal"
+            className="w-32"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label>Longitude</Label>
+          <Input
+            value={longitude}
+            onChange={(e) => setLongitude(e.target.value)}
+            placeholder="77.2090"
+            inputMode="decimal"
+            className="w-32"
+          />
+        </div>
         <Button onClick={() => calculateTransit()} disabled={loading}>
           {loading ? "Calculating…" : "Calculate Transit"}
         </Button>
@@ -126,22 +181,45 @@ export function TransitPanel({
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      {transit && (
+      {transit && activeChart && (
         <div className="space-y-4">
+          <div className="flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 text-xs">
+            {(
+              [
+                ["whole", "Whole Sign"],
+                ["cuspal", "Cuspal"],
+                ["bhava", "Bhava Chalit"],
+                ["navamsa", "Navamsa"],
+              ] as const
+            ).map(([opt, label]) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setChartView(opt)}
+                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  chartView === opt ? "bg-white text-primary-900 shadow-sm" : "text-neutral-500"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <KundliChart
-            chart={transit.chart}
+            chart={activeChart}
             planets={transit.planets}
             ascendant={natalResult.ascendant}
-            systemLabel="Whole Sign house (natal)"
+            systemLabel={
+              chartView === "whole"
+                ? "Whole Sign house (natal)"
+                : chartView === "cuspal"
+                  ? "Cuspal (Placidus) house (natal)"
+                  : chartView === "bhava"
+                    ? "Bhava Chalit house (natal)"
+                    : "Navamsa house (natal)"
+            }
           />
-          <PlanetTable planets={transit.planets} onInspect={setSelectedPlanet} />
-          {selectedPlanet && (
-            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
-              <span className="font-semibold text-neutral-900">{selectedPlanet.name}</span> — Whole Sign house{" "}
-              {selectedPlanet.house ?? "—"} · Cuspal house {selectedPlanet.cuspalHouse ?? "—"} · Bhava Chalit house{" "}
-              {selectedPlanet.bhavaChalitHouse ?? "—"} · Navamsa {selectedPlanet.navamsaRashi} · KP{" "}
-              {selectedPlanet.kpStarLord}/{selectedPlanet.kpSubLord}/{selectedPlanet.kpSubSubLord}
-            </div>
+          {(chartView === "cuspal" || chartView === "bhava") && (
+            <CuspTable cusps={natalResult.cusps} method={natalResult.cuspMethod} />
           )}
           {transit.warnings.length > 0 && (
             <div className="space-y-1">

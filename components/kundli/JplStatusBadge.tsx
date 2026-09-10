@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 /**
  * Reachability of the small-body ephemeris service. Since the Sun, Moon and
  * planets are now computed locally by Swiss Ephemeris, this only affects
- * Chiron and the X/Y/Z small bodies — which is what the label says, rather
+ * Chiron and the Kuber/Vishwakerma/Manmatha small bodies — which is what the label says, rather
  * than implying the whole chart depends on a network service.
  */
 export function JplStatusBadge() {
@@ -29,7 +29,7 @@ export function JplStatusBadge() {
   return (
     <Badge
       variant={status === "connected" ? "ok" : status === "offline" ? "bad" : "muted"}
-      title="Reachability of the small-body ephemeris service (Chiron and X/Y/Z). The Sun, Moon and planets are computed locally and are unaffected."
+      title="Reachability of the small-body ephemeris service (Chiron and Kuber/Vishwakerma/Manmatha). The Sun, Moon and planets are computed locally and are unaffected."
     >
       {status === "checking" && "Checking small bodies…"}
       {status === "connected" && "Small bodies online"}

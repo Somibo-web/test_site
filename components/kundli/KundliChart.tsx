@@ -70,6 +70,11 @@ const OBJ_ABBR: Record<string, string> = {
   Sun: "Su", Moon: "Mo", Mercury: "Me", Venus: "Ve", Mars: "Ma", Jupiter: "Ju",
   Saturn: "Sa", Uranus: "Ur", Neptune: "Ne", Pluto: "Pl", Rahu: "Ra", Ketu: "Ke",
   Chiron: "Ch",
+  // Keyed by the small body's technical designation (its `name`), not its
+  // display `label` — the label is the full name (e.g. "Kuber"), which is
+  // too long to fit in a chart cell, so the on-chart glyph uses a 2-letter
+  // abbreviation while tables/tooltips show the full label.
+  "2007 RH283": "Ku", "1999 JV127": "Vi", "2008 FC76": "Mm",
 };
 
 function centroid(poly: [number, number][]): [number, number] {
@@ -153,7 +158,7 @@ export function KundliChart({
                         fontWeight={700}
                         style={{ cursor: "default" }}
                       >
-                        {o.label ?? OBJ_ABBR[o.name] ?? o.name.slice(0, 2)}
+                        {OBJ_ABBR[o.name] ?? o.label ?? o.name.slice(0, 2)}
                       </text>
                     </TooltipTrigger>
                     <TooltipContent>

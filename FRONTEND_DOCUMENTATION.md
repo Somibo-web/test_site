@@ -157,30 +157,32 @@ Every displayed timestamp uses `${DISPLAY_DATE_PATTERN} HH:mm[:ss]`; times alone
 Single client component holding all cross-panel state.
 
 ```ts
-values          BirthFormValues            // the whole form, ISO dates inside
-result          KundliCalculationResult | null
-loading         boolean
-loadingStage    string | null              // staged progress text
-error           string | null
-selectedPlanet  PlanetResult | null        // row clicked in PlanetTable
-showRawJson     boolean
-secondChart     "cuspal" | "bhava" | "navamsa"
+values                 BirthFormValues            // the whole form, ISO dates inside
+result                 KundliCalculationResult | null
+loading                boolean
+loadingStage           string | null              // staged progress text
+error                  string | null
+selectedPlanet         PlanetResult | null        // row clicked in the natal PlanetTable
+showRawJson            boolean
+secondChart            "cuspal" | "bhava" | "navamsa"
+transitResult          TransitResult | null       // lifted from TransitPanel via onTransitResult
+selectedTransitPlanet  PlanetResult | null        // row clicked in the Transit tab's PlanetTable
 ```
 
-Layout: a header bar, an info `Alert`, then `grid lg:grid-cols-[360px_1fr] gap-6` — form rail on the left, results column on the right, each a `space-y-6` stack. Everything is inside `mx-auto max-w-7xl px-6 py-8`.
+Layout: a header bar, an info `Alert`, then `grid lg:grid-cols-[360px_1fr] gap-6` — form rail on the left, results column on the right, each a `space-y-6` stack. Header and `<main>` are `max-w-7xl` **without** `mx-auto` — content is flush against the left edge with only `pr-6` on the right, not centered. The root wrapper switches from `overflow-x-hidden` to `overflow-x-auto` once `result` exists, so a chart/table that's wider than the viewport scrolls instead of clipping.
 
 Results column order (each block gated on `result`):
 
 1. `BirthInfoBar` + `ExportPdfButton` on one row (`flex items-start gap-3`)
 2. Two chart cards side by side (`md:grid-cols-2`): **Lagna Chart — D1 Rasi**, and a second card whose content is switched by a three-way segmented control (Cuspal / Bhava Chalit / Navamsa). The Cuspal and Bhava views additionally render `CuspTable` beneath, plus a warning `Alert` when `cuspFallbackHouses.length > 0`.
-3. **Transit (Gochar) Chart** → `TransitPanel`
-4. **Panchang** → `PanchangPanel` (if `result.panchang`)
-5. **Vimshottari Dasha** → `DashaPanel` (if `result.dasha`)
-6. **Ashtakavarga** → `AshtakavargaPanel` (if `result.ashtakavarga`)
-7. **Planetary Positions** → `PlanetTable`, followed by one `Alert variant="warn"` per `result.warnings[]`
-8. **Calculation Details** → `CalculationDetails`
-9. **Raw JPL Request / Response** → `JplDebugPanel`
-10. **Raw API Result** → collapsible `<pre>` of `JSON.stringify(result, null, 2)`
+3. **Panchang** → `PanchangPanel` (if `result.panchang`)
+4. **Vimshottari Dasha** → `DashaPanel` (if `result.dasha`)
+5. **Ashtakavarga** → `AshtakavargaPanel` (if `result.ashtakavarga`)
+6. **Planetary Positions** → a `Tabs` control with **Natal** (`PlanetTable` over `result.planets`) and **Transit** (`PlanetTable` over `transitResult.planets`, disabled until a transit has been calculated), each followed by one `Alert variant="warn"` per that result's `warnings[]`
+7. **Calculation Details** → `CalculationDetails` (natal only)
+8. **Raw JPL Request / Response** → `JplDebugPanel`
+9. **Raw API Result** → collapsible `<pre>` of `JSON.stringify(result, null, 2)`
+10. **Transit (Gochar) Chart** → `TransitPanel`, last in the column. `onTransitResult={setTransitResult}` feeds item 6's Transit tab; a summary strip below the panel shows `selectedTransitPlanet`'s four house placements once a row is clicked.
 
 Before the first calculation, the chart card shows an `EmptyState` (dashed border, muted text); the Planetary Positions card shows `No data yet.`
 
@@ -304,16 +306,19 @@ Showing the matrix rather than only the totals is the point of this panel — it
 
 ```ts
 props: { natalResult: KundliCalculationResult; birthDetails: BirthDetails;
-         ayanamsa: "lahiri" | "krishnamurti" }
+         ayanamsa: "lahiri" | "krishnamurti";
+         onTransitResult?: (transit: TransitResult | null) => void }
 ```
 
-Own state: `dateTime` (defaults to *now in the birth timezone*), `timezone` (defaults to the birth timezone but separately editable — a transit is often wanted for the querent's current location), `transit`, `loading`, `error`, `selectedPlanet`.
+Own state: `dateTime` (defaults to *now in the birth timezone*), `timezone` (defaults to the birth timezone but separately editable — a transit is often wanted for the querent's current location), `place`/`latitude`/`longitude` (default to the natal `birthDetails` but are independently editable — the querent may want the transit read for wherever they are *now*, not their birthplace), `transit`, `loading`, `error`, `chartView: "whole" | "cuspal" | "bhava" | "navamsa"`.
 
-`POST /api/kundli/transit` sends the transit moment **plus the natal `ascendant` and `cusps.map(c => c.siderealLongitude)`** — the transit is placed into the natal houses and must never derive a second Ascendant. The timezone is validated client-side with `Intl.DateTimeFormat` before the request. Renders the transit chart labelled `"Whole Sign house (natal)"`, a `PlanetTable`, a one-line summary of the selected planet's four house placements, and any `warnings`.
+`POST /api/kundli/transit` sends the transit moment and the (possibly edited) latitude/longitude **plus the natal `ascendant` and `cusps.map(c => c.siderealLongitude)`** — the transit is placed into the natal houses and must never derive a second Ascendant. The timezone is validated client-side with `Intl.DateTimeFormat` before the request; latitude/longitude are parsed from text and rejected locally if not finite. On success, `setTransit(data)` and `onTransitResult?.(data)` — the latter is how the parent page surfaces the same result in the main Planetary Positions card's "Transit" tab (§6), so `TransitPanel` itself no longer renders its own `PlanetTable`.
+
+Chart rendering reuses the natal chart's tab pattern: a `Whole Sign / Cuspal / Bhava Chalit / Navamsa` button row (`bg-neutral-100 p-1` segmented control, same markup as `secondChart` in `page.tsx`) selects which of `transit.chart` / `transit.cuspalChart` / `transit.bhavaChalitChart` / `transit.navamsaChart` is passed to `KundliChart`, always with `ascendant={natalResult.ascendant}` and a `systemLabel` ending in `"(natal)"`. The Cuspal and Bhava Chalit views additionally render `CuspTable` with the **natal** `cusps`/`cuspMethod` beneath the chart, since a transit has no cusps of its own.
 
 ### 7.10 `JplStatusBadge`
 
-No props. On mount, `GET /api/jpl/test`; renders `Badge` — muted "Checking small bodies…", ok "Small bodies online", bad "Small bodies offline", with a `title` explaining that only Chiron and X/Y/Z depend on the network. Uses a `cancelled` flag in the effect cleanup to avoid setting state after unmount.
+No props. On mount, `GET /api/jpl/test`; renders `Badge` — muted "Checking small bodies…", ok "Small bodies online", bad "Small bodies offline", with a `title` explaining that only Chiron and Kuber/Vishwakerma/Manmatha depend on the network. Uses a `cancelled` flag in the effect cleanup to avoid setting state after unmount.
 
 ### 7.11 `JplDebugPanel`
 
@@ -351,7 +356,7 @@ Drawing order: background `rect` → both diagonals → the diamond `polygon` �
 
 Colours are literal hex, deliberately not tokens: board `#fffdf7`, lines `#2e2a5c`, sign number `#b06a2c` (Georgia serif, 14 px, bold), `Asc` and object labels `#1a1a2e` (Verdana, 11–12 px, bold).
 
-Objects use two-letter abbreviations (Su Mo Me Ve Ma Ju Sa Ur Ne Pl Ra Ke Ch); anything else falls back to its `label` or the first two characters of its name. Each is a Radix `Tooltip` trigger (`asChild` on the `<text>`) showing name, house + sign, sidereal longitude, rashi + DMS, nakshatra + pada, and source. A caption under the chart repeats the ascendant's rashi, DMS and KP lords.
+Objects use two-letter abbreviations, keyed by the object's technical `name` (not its display `label`): Su Mo Me Ve Ma Ju Sa Ur Ne Pl Ra Ke Ch for the standard bodies, and Ku/Vi/Mm for the three small bodies (`2007 RH283`/`1999 JV127`/`2008 FC76`, i.e. Kuber/Vishwakerma/Manmatha) — their full `label` is too long to fit an on-chart cell, so it's reserved for tables and tooltips while the chart glyph stays a 2-letter abbreviation. Anything without an `OBJ_ABBR` entry falls back to its `label`, then the first two characters of its name. Each glyph is a Radix `Tooltip` trigger (`asChild` on the `<text>`) showing name, house + sign, sidereal longitude, rashi + DMS, nakshatra + pada, and source. A caption under the chart repeats the ascendant's rashi, DMS and KP lords.
 
 ---
 

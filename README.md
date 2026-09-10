@@ -126,9 +126,9 @@ restarts from the ruling lord one level up — the Sub sequence starts from
 the Star Lord, the Sub-Sub sequence starts from the Sub Lord — rather than
 a fixed order every time. This is purely geometric (input: a sidereal
 longitude, nothing else), so it's computed identically for the Ascendant,
-every planet, Rahu/Ketu, and X/Y/Z, and appears as three columns in the
-Planetary Positions table and a dedicated "KP Lords" tab in Calculation
-Details.
+every planet, Rahu/Ketu, and Kuber/Vishwakerma/Manmatha, and appears as
+three columns in the Planetary Positions table and a dedicated "KP Lords"
+tab in Calculation Details.
 
 ## 6. Rahu / Ketu
 
@@ -147,15 +147,17 @@ Mean Sidereal Time → Local Sidereal Time (RAMC) → mean obliquity of the
 ecliptic → `atan2`-based ascendant formula, then converted to sidereal the
 same way every other object is.
 
-## 8. The X/Y/Z minor bodies — known open question
+## 8. The Kuber / Vishwakerma / Manmatha minor bodies — known open question
 
 This app's default target set includes three JPL small-body designations
-per the technical spec that drove this build:
+per the technical spec that drove this build. They were originally labeled
+`X`/`Y`/`Z` in the spec and in this app's UI; the display labels were later
+renamed to match the client's original requirements-call naming:
 
 ```
-X → 2007 RH283
-Y → 1999 JV127
-Z → 2008 FC76
+Kuber       → 2007 RH283   (formerly labeled X)
+Vishwakerma → 1999 JV127   (formerly labeled Y)
+Manmatha    → 2008 FC76    (formerly labeled Z)
 ```
 
 **Important, carried over from the surrounding project's validation work:**
@@ -168,9 +170,11 @@ designations above are real, verified centaurs (orbiting between Jupiter
 and Neptune) but none has ever been assigned an official name, and nothing
 public connects them to Vedic astrology. This app implements the JPL-
 designation interpretation because that's what the technical spec
-explicitly specifies, and surfaces it as-is — it does not resolve or paper
-over the conflict. See `lib/jpl/targets.ts` for the in-code note, and treat
-any X/Y/Z result as unverified until that question is settled.
+explicitly specifies, and surfaces it as-is under the client's preferred
+display names — it does not resolve or paper over the identity conflict.
+See `lib/jpl/targets.ts` for the in-code note, and treat any
+Kuber/Vishwakerma/Manmatha result as unverified until that question is
+settled.
 
 ## 9. Network limitation in this build/dev environment
 
@@ -209,7 +213,7 @@ npm run start
 | Variable | Default | Purpose |
 |---|---|---|
 | `JPL_HORIZONS_BASE_URL` | `https://ssd.jpl.nasa.gov/api/horizons.api` | Override only if JPL changes endpoints or you proxy the request. |
-| `EPHEMERIS_PROVIDER` | `hybrid` | `hybrid` (default: Swiss for the Sun/Moon/planets, JPL for Chiron and X/Y/Z), `swiss`, `jpl`, or `mock` (DEMO DATA — NOT REAL, for UI dev without network access). |
+| `EPHEMERIS_PROVIDER` | `hybrid` | `hybrid` (default: Swiss for the Sun/Moon/planets, JPL for Chiron and Kuber/Vishwakerma/Manmatha), `swiss`, `jpl`, or `mock` (DEMO DATA — NOT REAL, for UI dev without network access). |
 
 No API key is required or invented for the public Horizons endpoint.
 
@@ -269,7 +273,7 @@ capability (`lib/ephemeris/hybridProvider.ts`):
 | Object | Source |
 | --- | --- |
 | Sun, Moon, Mercury … Pluto | Swiss Ephemeris, locally, no network |
-| Chiron, 2007 RH283 (X), 1999 JV127 (Y), 2008 FC76 (Z) | JPL Horizons, over the network |
+| Chiron, 2007 RH283 (Kuber), 1999 JV127 (Vishwakerma), 2008 FC76 (Manmatha) | JPL Horizons, over the network |
 | Rahu / Ketu | Neither — formula-derived (`lib/astrology/nodes.ts`) |
 | Ascendant, cusps | Neither — formula-derived (`ascendant.ts`, `cusps.ts`) |
 
@@ -340,7 +344,7 @@ npm run lint
 
 Covers: longitude normalization, Lahiri ayanamsa/tropical→sidereal, Rashi
 boundaries, Nakshatra/Pada boundaries, KP Star/Sub/Sub-Sub Lord (including
-regression cases pinned to X/Y/Z's already-verified values), angular
+regression cases pinned to Kuber/Vishwakerma/Manmatha's already-verified values), angular
 difference (0°/360° wraparound), timezone conversion (including DST), one
 integration test parsing a real captured Horizons OBSERVER response fixture
 end-to-end, and small-body identity lookup (`horizons_lookup.api`) against
@@ -417,15 +421,19 @@ whatever produced the reference chart, not in this pipeline. Per spec §20,
 this app's JPL-backed value is preserved rather than adjusted to match the
 reference.
 
-**13. X/Y/Z results:** all three sidereal longitudes reproduced exactly by
-live JPL data (see table above). This confirms the *calculation* for these
-three designations is correct. It does **not** confirm the three
-designations are the correct *identity* match for the reference chart's
-"X/Y/Z" labels — that question (§8 above) remains open and requires source
-material from the reference chart's own documentation or vendor.
+**13. X/Y/Z results** (this verification pass predates the display-label
+rename in §8; "X/Y/Z" below refers to the same three objects now shown as
+Kuber/Vishwakerma/Manmatha): all three sidereal longitudes reproduced
+exactly by live JPL data (see table above). This confirms the
+*calculation* for these three designations is correct. It does **not**
+confirm the three designations are the correct *identity* match for the
+reference chart's "X/Y/Z" labels — that question (§8 above) remains open
+and requires source material from the reference chart's own documentation
+or vendor.
 
-**14. Unresolved discrepancies:** the X/Y/Z identity question (see §8); no
-other unresolved discrepancies as of this verification pass.
+**14. Unresolved discrepancies:** the Kuber/Vishwakerma/Manmatha (X/Y/Z)
+identity question (see §8); no other unresolved discrepancies as of this
+verification pass.
 
 **15. Assumptions made:** none beyond what's already documented — the
 verification used the app's existing default configuration (geocentric,
