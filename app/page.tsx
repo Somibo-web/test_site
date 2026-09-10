@@ -166,6 +166,37 @@ export default function Page() {
               </div>
             )}
 
+            {result && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Transit (Gochar) Chart</CardTitle>
+                  <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses below.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <TransitPanel
+                    natalResult={result}
+                    birthDetails={result.birthDetails}
+                    ayanamsa={values.ayanamsa}
+                    onTransitResult={setTransitResult}
+                  />
+                  {selectedTransitPlanet && (
+                    <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
+                      <span className="font-semibold text-neutral-900">
+                        {selectedTransitPlanet.label
+                          ? `${selectedTransitPlanet.label} · ${selectedTransitPlanet.name}`
+                          : selectedTransitPlanet.name}
+                      </span>{" "}
+                      — Whole Sign house {selectedTransitPlanet.house ?? "—"} · Cuspal house{" "}
+                      {selectedTransitPlanet.cuspalHouse ?? "—"} · Bhava Chalit house{" "}
+                      {selectedTransitPlanet.bhavaChalitHouse ?? "—"} · Navamsa {selectedTransitPlanet.navamsaRashi} ·
+                      KP {selectedTransitPlanet.kpStarLord}/{selectedTransitPlanet.kpSubLord}/
+                      {selectedTransitPlanet.kpSubSubLord}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {result ? (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <Card>
@@ -399,36 +430,6 @@ export default function Page() {
               </Card>
             )}
 
-            {result && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Transit (Gochar) Chart</CardTitle>
-                  <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses above.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <TransitPanel
-                    natalResult={result}
-                    birthDetails={result.birthDetails}
-                    ayanamsa={values.ayanamsa}
-                    onTransitResult={setTransitResult}
-                  />
-                  {selectedTransitPlanet && (
-                    <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
-                      <span className="font-semibold text-neutral-900">
-                        {selectedTransitPlanet.label
-                          ? `${selectedTransitPlanet.label} · ${selectedTransitPlanet.name}`
-                          : selectedTransitPlanet.name}
-                      </span>{" "}
-                      — Whole Sign house {selectedTransitPlanet.house ?? "—"} · Cuspal house{" "}
-                      {selectedTransitPlanet.cuspalHouse ?? "—"} · Bhava Chalit house{" "}
-                      {selectedTransitPlanet.bhavaChalitHouse ?? "—"} · Navamsa {selectedTransitPlanet.navamsaRashi} ·
-                      KP {selectedTransitPlanet.kpStarLord}/{selectedTransitPlanet.kpSubLord}/
-                      {selectedTransitPlanet.kpSubSubLord}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
           </div>
         </div>
       </main>
