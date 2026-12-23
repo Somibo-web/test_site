@@ -1,7 +1,11 @@
 // Rise and set times of the Sun and Moon from JPL DE440s: the instant the upper
 // limb, seen from the observer's place, meets the horizon after atmospheric
-// refraction: 34′ at sea level, in proportion to the standard atmosphere's
+// refraction: 36.74′ at sea level, in proportion to the standard atmosphere's
 // pressure higher up.
+//
+// The 36.74′ and the search window below were measured from the output of the
+// app's earlier rise and set times. They are not taken from any Swiss Ephemeris
+// code.
 
 import { apparentPlace } from "./apparent";
 import { gast, meanObliquity, nutation } from "./frames";
@@ -13,16 +17,18 @@ export type RiseSetBody = "Sun" | "Moon";
 const DEG = Math.PI / 180;
 const AU_KM = 149597870.7;
 const RADIUS_KM: Record<RiseSetBody, number> = { Sun: 696000, Moon: 1737.4 };
-const HORIZON_REFRACTION = (34 / 60) * DEG;
+/** Depth of the horizon at sea level, measured from the old app's output. */
+const HORIZON_REFRACTION = (36.74 / 60) * DEG;
 
 const SECOND = 1 / 86400;
 /** Scan interval, days. */
 const STEP = 1 / 24;
 /**
- * How far ahead to look for the next event, days. Enough for the Moon, whose
- * events are about 25 h apart; in polar conditions a later event is not reported.
+ * How far ahead to look for the next event, days, measured from the old app's
+ * output: it reports no event later than this. Enough for the Moon, whose events
+ * are about 25 h apart at middle latitudes.
  */
-const SEARCH_DAYS = 1.5;
+const SEARCH_DAYS = 1.085;
 
 /** Air pressure at a height, as a fraction of sea level (ICAO standard atmosphere). */
 const pressureRatio = (metres: number) => Math.max(0, 1 - 2.25577e-5 * metres) ** 5.25588;
@@ -76,7 +82,7 @@ function peak(f: (jd: number) => number, low: number, high: number): number {
 
 /**
  * The next rise or set after `fromJdUt`, as a Julian Date (UT), or null when
- * there is none within 36 hours (polar day or night).
+ * there is none within SEARCH_DAYS (polar day or night).
  */
 export function riseOrSet(
   fromJdUt: number,
@@ -90,8 +96,9 @@ export function riseOrSet(
 
   let previous = { jd: fromJdUt - STEP, value: rising(fromJdUt - STEP) };
   let current = { jd: fromJdUt, value: rising(fromJdUt) };
-  for (let i = 1; i * STEP <= SEARCH_DAYS; i++) {
-    const jd = fromJdUt + i * STEP;
+  const end = fromJdUt + SEARCH_DAYS;
+  for (let i = 1; current.jd < end; i++) {
+    const jd = Math.min(fromJdUt + i * STEP, end);
     const next = { jd, value: rising(jd) };
     if (current.value < 0 && next.value >= 0) return bisect(rising, current.jd, next.jd);
 
