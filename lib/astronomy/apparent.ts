@@ -232,6 +232,17 @@ function place(
   };
 }
 
+/** `apparentEcliptic` without the speed, for searches that sample many instants. */
+export function apparentPlace(
+  body: BodyName,
+  jdUt: number,
+  observer?: ObserverLocation,
+  jdTt: number = jdTtFromUt(jdUt),
+): Omit<ApparentPosition, "speedDegPerDay"> {
+  const { longitude, latitude, distanceAu } = place(body, jdUt, jdTt, observer);
+  return { longitude, latitude, distanceAu };
+}
+
 /**
  * Apparent position of a body, geocentric unless an observer is given.
  * `jdTt` overrides the date's own ΔT.

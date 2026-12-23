@@ -6,8 +6,8 @@ import { NAKSHATRA_SPAN_DEG } from "./nakshatra";
  * alongside them.
  *
  * This module is the PURE half: names, and the arithmetic that turns two
- * longitudes into a tithi/yoga/karana index. It imports nothing from
- * `sweph`, so it is safe in a client bundle. The half that needs an
+ * longitudes into a tithi/yoga/karana index. It imports no ephemeris
+ * code, so it is safe in a client bundle. The half that needs an
  * ephemeris — sunrise/sunset/moonrise/moonset and the exact clock time each
  * anga ends — lives in lib/astrology/panchangTimes.ts.
  *

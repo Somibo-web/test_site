@@ -9,6 +9,7 @@ import {
   YOGA_NAMES,
 } from "@/lib/astrology/panchang";
 import { calculatePanchang } from "@/lib/astrology/panchangTimes";
+import baseline from "./fixtures/swiss-baseline.json";
 
 describe("tithi", () => {
   it("is Shukla Pratipada just after conjunction and Amavasya just before it", () => {
@@ -211,4 +212,59 @@ describe("calculatePanchang before sunrise", () => {
     expect(p.beforeSunrise).toBe(true);
     expect(p.vara.name).toBe("Tuesday");
   });
+});
+
+/**
+ * The Panchang stored in the Swiss baseline charts. Names must be identical and
+ * times within 60 s (30 s for sunrise and sunset).
+ */
+describe("calculatePanchang against the Swiss baseline charts", () => {
+  const ANGAS = ["tithi", "nakshatra", "yoga", "karana"] as const;
+  const TIMES = { sunriseUtc: 30, sunsetUtc: 30, moonriseUtc: 60, moonsetUtc: 60 } as const;
+
+  it("has the same names and times in all 200 charts", () => {
+    const failures: string[] = [];
+    let compared = 0;
+    for (const [i, { input, response }] of baseline.charts.entries()) {
+      const got = calculatePanchang({
+        utcDateTime: response.utcDateTime,
+        timezone: input.timezone,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        elevation: input.elevation,
+        ayanamsaMethod: "krishnamurti",
+      });
+      const want = response.panchang;
+      const same = (field: string, a: unknown, b: unknown) => {
+        compared++;
+        if (a !== b) failures.push(`chart ${i} ${field}: got ${a}, expected ${b}`);
+      };
+      const near = (field: string, a: string | null, b: string | null, seconds: number) => {
+        compared++;
+        if (a === null || b === null) {
+          if (a !== b) failures.push(`chart ${i} ${field}: got ${a}, expected ${b}`);
+          return;
+        }
+        const off = (Date.parse(a) - Date.parse(b)) / 1000;
+        if (!(Number.isFinite(off) && Math.abs(off) <= seconds)) {
+          failures.push(`chart ${i} ${field}: off by ${off} s`);
+        }
+      };
+
+      same("vara", got.vara.name, want.vara);
+      for (const anga of ANGAS) {
+        same(`${anga} name`, got[anga].value.name, want[anga].name);
+        same(`${anga} index`, got[anga].value.index, want[anga].index);
+        near(`${anga} start`, got[anga].startUtc, want[anga].startUtc, 60);
+        near(`${anga} end`, got[anga].endUtc, want[anga].endUtc, 60);
+      }
+      same("paksha", got.tithi.value.paksha, want.tithi.paksha);
+      same("pada", got.nakshatra.value.pada, want.nakshatra.pada);
+      for (const [field, seconds] of Object.entries(TIMES) as [keyof typeof TIMES, number][]) {
+        near(field, got[field], want[field], seconds);
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(compared).toBe(200 * 23);
+  }, 60_000);
 });

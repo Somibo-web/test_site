@@ -1,4 +1,3 @@
-import sweph from "sweph";
 import { formatInTimeZone } from "date-fns-tz";
 import { DISPLAY_DATE_PATTERN } from "@/lib/format/date";
 import { julianDayFromUtcIso, ayanamsaForMethod, normalizeDegrees, type AyanamsaMethod } from "./sidereal";
@@ -21,54 +20,45 @@ import {
   type YogaPosition,
   type KaranaPosition,
 } from "./panchang";
+import { apparentPlace, type BodyName } from "@/lib/astronomy/apparent";
+import { riseOrSet, type RiseSetBody } from "@/lib/astronomy/riseSet";
+import type { ObserverLocation } from "@/lib/ephemeris/provider";
 
 /**
  * Panchang — the ephemeris half: sunrise/sunset/moonrise/moonset, and the
  * exact clock time at which each anga (tithi, nakshatra, yoga, karana)
  * began and ends.
  *
- * SOURCE OF THE LONGITUDES. Everything here is computed from Swiss
- * Ephemeris in SEFLG_MOSEPH mode (the same zero-config Moshier setup as
- * lib/ephemeris/swissEphemerisProvider.ts) — NOT from whichever provider
- * the user picked for the chart. That is a deliberate, visible choice
- * rather than an oversight: an anga end time is found by root-finding, i.e.
- * by evaluating the Sun and Moon at dozens of trial instants, and doing
- * that against JPL Horizons would mean dozens of rate-limited HTTP requests
- * per chart. The trade-off is made honest instead of hidden: the Sun and
- * Moon longitudes this module actually used are returned in
- * `sourceLongitudes`, and runKundliPipeline cross-checks them against the
- * chart's own Sun and Moon, raising a warning if they disagree by more than
- * a hundredth of a degree.
+ * SOURCE OF THE LONGITUDES. Everything here is computed from NASA JPL's
+ * DE440s (lib/astronomy/apparent.ts, geocentric) — NOT from whichever
+ * provider the user picked for the chart. That is a deliberate, visible
+ * choice rather than an oversight: an anga end time is found by
+ * root-finding, i.e. by evaluating the Sun and Moon at dozens of trial
+ * instants, and doing that against JPL Horizons would mean dozens of
+ * rate-limited HTTP requests per chart. The trade-off is made honest instead
+ * of hidden: the Sun and Moon longitudes this module actually used are
+ * returned in `sourceLongitudes`, and runKundliPipeline cross-checks them
+ * against the chart's own Sun and Moon, raising a warning if they disagree
+ * by more than a hundredth of a degree.
  *
- * SUNRISE CONVENTION. `SE_CALC_RISE` with default flags — apparent rise of
- * the upper limb including atmospheric refraction, which is what
- * modern drik panchangs print. Swiss Ephemeris also offers
- * SE_BIT_HINDU_RISING (disc centre, no refraction, no geocentric latitude
- * correction) used by some traditional almanacs; that would shift these
- * times by roughly two to three minutes. The convention actually used is
- * reported in `method`.
+ * SUNRISE CONVENTION. Apparent rise of the upper limb including atmospheric
+ * refraction (lib/astronomy/riseSet.ts), which is what modern drik
+ * panchangs print. Some traditional almanacs use the disc centre without
+ * refraction; that would shift these times by roughly two to three minutes.
+ * The convention actually used is reported in `method`.
  */
 
-const MOSEPH = sweph.constants.SEFLG_MOSEPH;
+const tropicalLongitude = (julianDayUt: number, body: BodyName): number =>
+  apparentPlace(body, julianDayUt).longitude;
 
-function tropicalLongitude(julianDayUt: number, body: number): number {
-  const result = sweph.calc_ut(julianDayUt, body, MOSEPH | sweph.constants.SEFLG_SPEED);
-  if (result.flag < 0) {
-    throw new Error(`Swiss Ephemeris could not compute a position for Panchang: ${result.error || "unknown error"}`);
-  }
-  return normalizeDegrees(result.data[0]);
-}
-
-function riseOrSet(
+function riseOrSetIso(
   fromJulianDayUt: number,
-  body: number,
-  geo: [number, number, number],
+  body: RiseSetBody,
+  geo: ObserverLocation,
   which: "rise" | "set"
 ): string | null {
-  const rsmi = which === "rise" ? sweph.constants.SE_CALC_RISE : sweph.constants.SE_CALC_SET;
-  const result = sweph.rise_trans(fromJulianDayUt, body, null, MOSEPH, rsmi, geo, 0, 0);
-  if (result.flag < 0 || !Number.isFinite(result.data)) return null;
-  return isoFromJulianDay(result.data);
+  const jd = riseOrSet(fromJulianDayUt, body, geo, which);
+  return jd == null ? null : isoFromJulianDay(jd);
 }
 
 export function isoFromJulianDay(julianDayUt: number): string {
@@ -194,7 +184,7 @@ export interface CalculatePanchangOptions {
 export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResult {
   const { utcDateTime, timezone, latitude, longitude } = opts;
   const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "lahiri";
-  const geo: [number, number, number] = [longitude, latitude, opts.elevation ?? 0];
+  const geo: ObserverLocation = { longitude, latitude, elevation: opts.elevation ?? 0 };
   const warnings: string[] = [];
 
   const jd = julianDayFromUtcIso(utcDateTime);
@@ -207,8 +197,8 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
 
   // --- The five limbs, at the exact moment ---
   const ayanamsaAt = (atJd: number) => ayanamsaForMethod(ayanamsaMethod, atJd).value;
-  const sunTropical = tropicalLongitude(jd, sweph.constants.SE_SUN);
-  const moonTropical = tropicalLongitude(jd, sweph.constants.SE_MOON);
+  const sunTropical = tropicalLongitude(jd, "Sun");
+  const moonTropical = tropicalLongitude(jd, "Moon");
   const ayanamsa = ayanamsaAt(jd);
   const sunSidereal = normalizeDegrees(sunTropical - ayanamsa);
   const moonSidereal = normalizeDegrees(moonTropical - ayanamsa);
@@ -221,16 +211,14 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
   // --- Anga boundaries, by root-finding on the same three angles ---
   const elongationAt = (atJd: number) =>
     normalizeDegrees(
-      tropicalLongitude(atJd, sweph.constants.SE_MOON) - tropicalLongitude(atJd, sweph.constants.SE_SUN)
+      tropicalLongitude(atJd, "Moon") - tropicalLongitude(atJd, "Sun")
     );
   const moonSiderealAt = (atJd: number) =>
-    normalizeDegrees(tropicalLongitude(atJd, sweph.constants.SE_MOON) - ayanamsaAt(atJd));
+    normalizeDegrees(tropicalLongitude(atJd, "Moon") - ayanamsaAt(atJd));
   const yogaSumAt = (atJd: number) => {
     const a = ayanamsaAt(atJd);
     return normalizeDegrees(
-      tropicalLongitude(atJd, sweph.constants.SE_MOON) -
-        a +
-        (tropicalLongitude(atJd, sweph.constants.SE_SUN) - a)
+      tropicalLongitude(atJd, "Moon") - a + (tropicalLongitude(atJd, "Sun") - a)
     );
   };
 
@@ -281,12 +269,12 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
   const localDate = formatInTimeZone(new Date(utcDateTime), timezone, "yyyy-MM-dd");
   const localMidnightJd = julianDayFromUtcIso(localToUtcIso(localDate, "00:00:00", timezone));
 
-  const sunriseUtc = riseOrSet(localMidnightJd, sweph.constants.SE_SUN, geo, "rise");
+  const sunriseUtc = riseOrSetIso(localMidnightJd, "Sun", geo, "rise");
   const sunsetUtc = sunriseUtc
-    ? riseOrSet(julianDayFromUtcIso(sunriseUtc), sweph.constants.SE_SUN, geo, "set")
-    : riseOrSet(localMidnightJd, sweph.constants.SE_SUN, geo, "set");
-  const moonriseUtc = riseOrSet(localMidnightJd, sweph.constants.SE_MOON, geo, "rise");
-  const moonsetUtc = riseOrSet(localMidnightJd, sweph.constants.SE_MOON, geo, "set");
+    ? riseOrSetIso(julianDayFromUtcIso(sunriseUtc), "Sun", geo, "set")
+    : riseOrSetIso(localMidnightJd, "Sun", geo, "set");
+  const moonriseUtc = riseOrSetIso(localMidnightJd, "Moon", geo, "rise");
+  const moonsetUtc = riseOrSetIso(localMidnightJd, "Moon", geo, "set");
 
   if (!sunriseUtc || !sunsetUtc) {
     warnings.push(
@@ -355,10 +343,10 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
       sunSidereal,
       moonSidereal,
       ayanamsa,
-      source: "Swiss Ephemeris (Moshier, SEFLG_MOSEPH) — see the module header for why the chart's provider is not used here.",
+      source: "NASA/JPL DE440 (apparent, geocentric) — see the module header for why the chart's provider is not used here.",
     },
     method:
-      "Five angas from the sidereal Sun/Moon; anga start and end times by bisection on the (monotonic) elongation, Moon longitude and Sun+Moon sum. Sunrise/sunset/moonrise/moonset from Swiss Ephemeris rise_trans, SE_CALC_RISE default flags (apparent, upper limb, with refraction). See lib/astrology/panchangTimes.ts.",
+      "Five angas from the sidereal Sun/Moon; anga start and end times by bisection on the (monotonic) elongation, Moon longitude and Sun+Moon sum. Sunrise/sunset/moonrise/moonset from NASA/JPL DE440: upper limb as seen from the place, with 34′ of refraction at sea level, less higher up. See lib/astrology/panchangTimes.ts.",
     notes: [
       "Tithi and karana are longitude DIFFERENCES, so the ayanamsa cancels — they are the same in tropical and sidereal terms. Nakshatra and yoga are sidereal.",
       beforeSunrise

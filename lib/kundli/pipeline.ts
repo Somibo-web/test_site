@@ -262,7 +262,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
   // All three are DERIVED: nothing here queries an ephemeris provider a
   // second time. Ashtakavarga and Dasha read the sidereal longitudes
   // already computed above; Panchang recomputes the Sun and Moon from
-  // Swiss Ephemeris because it needs them at dozens of trial instants to
+  // JPL DE440 because it needs them at dozens of trial instants to
   // find anga boundaries (see lib/astrology/panchangTimes.ts) — and is
   // then cross-checked against this chart's own Sun/Moon below.
   const siderealByName: Record<string, number> = {};
@@ -296,7 +296,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
     warnings.push(...panchang.warnings);
 
     // Honesty check on the Panchang's independent Sun/Moon: if the
-    // chart's provider disagrees with Swiss Ephemeris by more than
+    // chart's provider disagrees with DE440 by more than
     // 0.01 deg, say so rather than presenting two silently different
     // sets of numbers on the same page.
     const sun = planets.find((p) => p.name === "Sun");
@@ -305,7 +305,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
       const diff = Math.abs(((chartValue - panchangValue + 540) % 360) - 180);
       if (diff > 0.01) {
         warnings.push(
-          `Panchang uses its own Swiss Ephemeris ${label} (${panchangValue.toFixed(4)}°), which differs from this chart's ${label} (${chartValue.toFixed(4)}°) by ${diff.toFixed(4)}° — see lib/astrology/panchangTimes.ts for why the two are computed separately.`
+          `Panchang uses its own JPL DE440 ${label} (${panchangValue.toFixed(4)}°), which differs from this chart's ${label} (${chartValue.toFixed(4)}°) by ${diff.toFixed(4)}° — see lib/astrology/panchangTimes.ts for why the two are computed separately.`
         );
       }
     };
