@@ -94,6 +94,7 @@ describe("charts against the Swiss baseline", () => {
     const largest: Record<string, { engine: number; total: number; at: string }> = {};
     let compared = 0;
     let checkedAgainstHorizons = 0;
+    expect(baseline.charts.length).toBe(200);
 
     for (const [i, { input, response: want }] of baseline.charts.entries()) {
       const got = await runKundliPipeline({
@@ -107,6 +108,8 @@ describe("charts against the Swiss baseline", () => {
       expect(got.utcDateTime, chart).toBe(want.utcDateTime);
       expect(got.planets.map((p) => p.name).sort(), chart).toEqual(Object.keys(want.planets).sort());
 
+      expect(got.cusps.length, chart).toBe(12);
+      expect(want.cusps.length, chart).toBe(12);
       const jdUt = got.julianDayUt!;
       const deltaTChange = deltaTSeconds(jdUt) - want.deltaT;
       const note = (name: string, engine: number, total: number, allowed: number | null) => {
@@ -131,6 +134,23 @@ describe("charts against the Swiss baseline", () => {
         { name: "Ascendant", got: got.ascendant, want: want.ascendant, atSwissDeltaT: got.ascendant.siderealLongitude },
         ...got.planets.map((planet) => {
           const wanted = want.planets[planet.name as keyof typeof want.planets];
+          // The pipeline's own longitude, at the app's ΔT. The baseline limit
+          // below is applied at the baseline's ΔT, so this ties the two.
+          if (Object.hasOwn(NAIF_TARGETS, planet.name)) {
+            const recomputed = tropicalToSidereal(
+              apparentEcliptic(
+                planet.name as BodyName,
+                jdUt,
+                input.calculationMode === "topocentric" ? input : undefined,
+              ).longitude,
+              jdUt,
+              "krishnamurti",
+            ).siderealLongitude;
+            const off = arcsec(planet.siderealLongitude, recomputed);
+            if (!(Math.abs(off) <= 0.001)) {
+              failures.push(`${chart} ${planet.name}: pipeline ${off.toFixed(4)}″ from recomputation`);
+            }
+          }
           // The same body at the baseline's ΔT. Rahu and Ketu do not use ΔT.
           const atSwissDeltaT = Object.hasOwn(NAIF_TARGETS, planet.name)
             ? tropicalToSidereal(
@@ -240,6 +260,8 @@ describe("charts against the Swiss baseline", () => {
       ].join("\n"),
     );
     expect(failures).toEqual([]);
+    // Per chart: 12 bodies × 11 labels, 7 Ascendant labels and 7 Panchang names.
+    expect(compared).toBe(200 * (12 * 11 + 7 + 7));
     expect(checkedAgainstHorizons).toBe(Object.keys(HORIZONS_ROWS).length);
   }, 120_000);
 });

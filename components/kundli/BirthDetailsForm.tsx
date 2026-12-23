@@ -200,7 +200,7 @@ export function BirthDetailsForm({
             </label>
           </div>
           <p className="text-xs text-neutral-500">
-            Krishnamurti is computed from IAU 2006 precession and nutation — the ayanamsa this app&apos;s
+            Krishnamurti is a fixed J2000 value plus IAU 2006 precession and IAU 1980 nutation — the ayanamsa this app&apos;s
             Cuspal/Bhava Chalit charts are conventionally paired with.
           </p>
         </div>

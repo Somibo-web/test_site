@@ -133,7 +133,7 @@ sidereal longitude = normalize(tropical longitude - ayanamsa)
 
 Two methods are available:
 
-- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and nutation in longitude; this is the UI default and is conventionally paired with KP/cuspal work.
+- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and IAU 1980 nutation in longitude; this is the UI default and is conventionally paired with KP/cuspal work.
 - `lahiri`: a documented J2000 reference-epoch and IAU 2006 precession-rate approximation calculated for each Julian Day.
 
 ### Chart systems
@@ -228,7 +228,7 @@ Two ephemerides may only be combined if both are asked for the same quantity, in
 
 Both sources therefore return TROPICAL positions. The sidereal conversion happens later and exactly once, in `runKundliPipeline()`, which subtracts the ayanamsa computed for that chart's Julian Day from every object identically regardless of its source — so a sidereal mismatch between providers is impossible by construction, because no provider is ever handed an ayanamsa.
 
-DE440 is JPL's own ephemeris, the one Horizons uses for the Sun, Moon and planets. Mars to Pluto are the positions of their system barycentres. The data file `data/de440s.bsp` (31 MB, 1849 to 2150) is not committed: `npm install` downloads and verifies it, and `next.config.ts` includes it in the deployed API routes.
+Horizons computes the Sun, Moon and planets from DE441, which belongs to the same JPL solution as DE440; DE440 covers the shorter span. Mars to Pluto are the positions of their system barycentres. The data file `data/de440s.bsp` (31 MB, 1849 to 2150) is not committed: `npm install` downloads and verifies it, and `next.config.ts` includes it in the deployed API routes.
 
 Providers are wrapped by `CachingEphemerisProvider`, which caches server-side results by target, instant, mode, and observer location to avoid repeated external requests.
 
