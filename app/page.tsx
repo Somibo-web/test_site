@@ -17,7 +17,11 @@ import { AshtakavargaPanel } from "@/components/kundli/AshtakavargaPanel";
 import { JplDebugPanel } from "@/components/kundli/JplDebugPanel";
 import { JplStatusBadge } from "@/components/kundli/JplStatusBadge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { startLiveLoop } from "@/lib/live/liveLoop";
+import { isoToDisplayDate } from "@/lib/format/date";
 import type { KundliCalculationResult, PlanetResult, TransitResult } from "@/types/astrology";
+
+const LIVE_INTERVAL_MS = 30_000;
 
 const LOADING_STAGES = [
   "Calculating planetary positions…",
@@ -25,6 +29,61 @@ const LOADING_STAGES = [
   "Converting to sidereal…",
   "Building Kundli…",
 ];
+
+function nowInTimezone(timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return {
+    birthDate: `${get("year")}-${get("month")}-${get("day")}`,
+    birthTime: `${get("hour")}:${get("minute")}:${get("second")}`,
+  };
+}
+
+async function requestKundli(
+  values: BirthFormValues,
+  moment: { birthDate: string; birthTime: string; timezone: string },
+  options: { live?: boolean; signal?: AbortSignal } = {}
+): Promise<KundliCalculationResult> {
+  const latitude = Number(values.latitude);
+  const longitude = Number(values.longitude);
+  const elevation = values.elevation ? Number(values.elevation) : undefined;
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new Error("Latitude and longitude must be valid numbers.");
+  }
+
+  const res = await fetch("/api/kundli/calculate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: options.signal,
+    body: JSON.stringify({
+      ...moment,
+      latitude,
+      longitude,
+      elevation,
+      calculationMode: values.calculationMode,
+      place: values.place,
+      selectedTargets: values.selectedTargets,
+      ayanamsa: values.ayanamsa,
+      live: options.live,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error ?? "The ephemeris did not return a valid position for this request.");
+  }
+  return data as KundliCalculationResult;
+}
 
 export default function Page() {
   const [values, setValues] = React.useState<BirthFormValues>(DEFAULT_FORM_VALUES);
@@ -37,6 +96,9 @@ export default function Page() {
   const [secondChart, setSecondChart] = React.useState<"cuspal" | "bhava" | "navamsa">("cuspal");
   const [transitResult, setTransitResult] = React.useState<TransitResult | null>(null);
   const [selectedTransitPlanet, setSelectedTransitPlanet] = React.useState<PlanetResult | null>(null);
+  const [live, setLive] = React.useState(false);
+  // The instant the live chart on screen is for; null until the first tick lands.
+  const [liveAt, setLiveAt] = React.useState<string | null>(null);
 
   async function calculate(overrideTime?: { birthDate: string; birthTime: string; timezone: string }) {
     setLoading(true);
@@ -53,37 +115,13 @@ export default function Page() {
     const stageTimer3 = setTimeout(() => setLoadingStage(LOADING_STAGES[3]), 7000);
 
     try {
-      const latitude = Number(values.latitude);
-      const longitude = Number(values.longitude);
-      const elevation = values.elevation ? Number(values.elevation) : undefined;
-
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-        throw new Error("Latitude and longitude must be valid numbers.");
-      }
-
-      const res = await fetch("/api/kundli/calculate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          birthDate: overrideTime?.birthDate ?? values.birthDate,
-          birthTime: overrideTime?.birthTime ?? values.birthTime,
-          timezone: overrideTime?.timezone ?? values.timezone,
-          latitude,
-          longitude,
-          elevation,
-          calculationMode: values.calculationMode,
-          place: values.place,
-          selectedTargets: values.selectedTargets,
-          ayanamsa: values.ayanamsa,
-        }),
+      const data = await requestKundli(values, {
+        birthDate: overrideTime?.birthDate ?? values.birthDate,
+        birthTime: overrideTime?.birthTime ?? values.birthTime,
+        timezone: overrideTime?.timezone ?? values.timezone,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error ?? "The ephemeris did not return a valid position for this request.");
-      }
-      setResult(data as KundliCalculationResult);
-      setSelectedPlanet((data as KundliCalculationResult).planets[0] ?? null);
+      setResult(data);
+      setSelectedPlanet(data.planets[0] ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error.");
     } finally {
@@ -96,24 +134,43 @@ export default function Page() {
   }
 
   function useCurrentTime() {
-    const now = new Date();
+    setLive(false);
     const tz = values.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    }).formatToParts(now);
-    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-    const birthDate = `${get("year")}-${get("month")}-${get("day")}`;
-    const birthTime = `${get("hour")}:${get("minute")}:${get("second")}`;
+    const { birthDate, birthTime } = nowInTimezone(tz);
     setValues((v) => ({ ...v, birthDate, birthTime }));
     calculate({ birthDate, birthTime, timezone: tz });
   }
+
+  // Live mode: recalculate for the present instant every 30 s. The result is
+  // replaced in place (never cleared), so scroll position, open tabs and the
+  // selected row survive. `values` cannot change while this runs: any form
+  // edit turns live off.
+  React.useEffect(() => {
+    if (!live) return;
+    const stop = startLiveLoop(async (signal) => {
+      try {
+        const timezone = values.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const data = await requestKundli(values, { ...nowInTimezone(timezone), timezone }, { live: true, signal });
+        if (signal.aborted) return;
+        setResult(data);
+        const { birthDate, birthTime } = data.birthDetails;
+        setLiveAt(`${isoToDisplayDate(birthDate)} ${birthTime} (${timezone})`);
+        setSelectedPlanet((prev) => data.planets.find((p) => p.name === prev?.name) ?? data.planets[0] ?? null);
+        setError(null);
+      } catch (e) {
+        if (!signal.aborted) setError(e instanceof Error ? e.message : "Unknown error.");
+      }
+    }, LIVE_INTERVAL_MS);
+    const stopWhenHidden = () => {
+      if (document.hidden) setLive(false);
+    };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    stopWhenHidden();
+    return () => {
+      document.removeEventListener("visibilitychange", stopWhenHidden);
+      stop();
+    };
+  }, [live, values]);
 
   return (
     <div className={`min-h-screen bg-[#fbf9f4] text-neutral-900 ${result ? "overflow-x-auto" : "overflow-x-hidden"}`}>
@@ -147,12 +204,28 @@ export default function Page() {
           <div className="space-y-6 lg:sticky lg:top-8 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto lg:overflow-x-hidden">
             <BirthDetailsForm
               values={values}
-              onChange={setValues}
-              onSubmit={() => calculate()}
+              onChange={(v) => {
+                setLive(false);
+                setValues(v);
+              }}
+              onSubmit={() => {
+                setLive(false);
+                calculate();
+              }}
               onUseCurrentTime={useCurrentTime}
+              live={live}
+              onToggleLive={() => {
+                setLiveAt(null);
+                setLive((on) => !on);
+              }}
               loading={loading}
               loadingStage={loadingStage}
             />
+            {live && (
+              <Alert variant="info" className="text-xs">
+                {liveAt ? `Live: positions for ${liveAt}. Updates every 30 seconds.` : "Live: calculating…"}
+              </Alert>
+            )}
             {error && <Alert variant="error">{error}</Alert>}
           </div>
 

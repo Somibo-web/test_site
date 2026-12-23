@@ -46,6 +46,8 @@ export function BirthDetailsForm({
   onChange,
   onSubmit,
   onUseCurrentTime,
+  live,
+  onToggleLive,
   loading,
   loadingStage,
 }: {
@@ -53,6 +55,8 @@ export function BirthDetailsForm({
   onChange: (v: BirthFormValues) => void;
   onSubmit: () => void;
   onUseCurrentTime: () => void;
+  live: boolean;
+  onToggleLive: () => void;
   loading: boolean;
   loadingStage: string | null;
 }) {
@@ -229,6 +233,9 @@ export function BirthDetailsForm({
           </Button>
           <Button variant="outline" onClick={onUseCurrentTime} disabled={loading}>
             Current Position
+          </Button>
+          <Button variant={live ? "default" : "outline"} onClick={onToggleLive} disabled={loading} aria-pressed={live}>
+            Live
           </Button>
         </div>
       </CardContent>

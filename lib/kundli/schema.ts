@@ -17,6 +17,8 @@ export const kundliRequestSchema = z.object({
   includeMinorBodies: z.boolean().optional(),
   provider: z.enum(["hybrid", "jpl", "de", "mock"]).optional(),
   ayanamsa: z.enum(["lahiri", "krishnamurti"]).optional(),
+  /** A live-chart tick: small-body positions are held for 10 minutes. */
+  live: z.boolean().optional(),
 });
 
 export type KundliRequestInput = z.infer<typeof kundliRequestSchema>;

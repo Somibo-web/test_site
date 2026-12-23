@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { kundliRequestSchema } from "@/lib/kundli/schema";
 import { runKundliPipeline } from "@/lib/kundli/pipeline";
 import { getEphemerisProvider } from "@/lib/ephemeris";
+import { HeldSmallBodyProvider } from "@/lib/ephemeris/heldSmallBodyProvider";
 import type { BirthDetails } from "@/types/astrology";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +65,8 @@ export async function POST(request: NextRequest) {
 
   try {
     // Inside the try: it throws if the ephemeris file cannot be opened.
-    const provider = getEphemerisProvider(input.provider);
+    const base = getEphemerisProvider(input.provider);
+    const provider = input.live ? new HeldSmallBodyProvider(base) : base;
     const result = await runKundliPipeline({
       provider,
       birthDetails,
