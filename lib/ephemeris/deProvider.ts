@@ -1,5 +1,6 @@
 import type { EphemerisProvider, ObserverLocation, RawPosition } from "./provider";
 import { apparentEcliptic, NAIF_TARGETS, type BodyName } from "@/lib/astronomy/apparent";
+import { julianDayFromUtcIso } from "@/lib/astrology/sidereal";
 import type { CalculationMode, PlanetTarget } from "@/types/astrology";
 
 /**
@@ -25,10 +26,9 @@ export class DeEphemerisProvider implements EphemerisProvider {
         `unsupported_object: DE440 covers the Sun, Moon and Mercury to Pluto, not "${target.name}".`
       );
     }
-    const jdUt = Date.parse(utcDateTime) / 86_400_000 + 2440587.5;
     const position = apparentEcliptic(
       target.name as BodyName,
-      jdUt,
+      julianDayFromUtcIso(utcDateTime),
       mode === "topocentric" ? observer : undefined
     );
     return {

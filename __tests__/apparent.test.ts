@@ -90,7 +90,49 @@ const EXCEPTIONS: {
     reason: "behind the Sun, 0.0025°/day" },
 ];
 
+type Reference = { lon: number; lat: number; speed: number; deltaT: number };
+
+/** What of a result is outside tolerance of a reference. */
+function differences(
+  got: { longitude: number; latitude: number; speedDegPerDay: number },
+  reference: Reference,
+) {
+  const lon = arcsecBetween(got.longitude, reference.lon);
+  const lat = (got.latitude - reference.lat) * 3600;
+  const speed = got.speedDegPerDay - reference.speed;
+  // The reference may be a whole fixture row, so its numbers are picked by name.
+  const values = [
+    got.longitude, got.latitude, got.speedDegPerDay,
+    reference.lon, reference.lat, reference.speed, reference.deltaT,
+  ];
+  return {
+    // NaN is never greater than a limit, so it needs its own check.
+    invalid: !values.every((value) => Number.isFinite(value)),
+    position: Math.abs(lon) > 1 || Math.abs(lat) > 1,
+    speed: Math.abs(speed) > 0.001,
+    text: `lon ${lon.toFixed(2)}″ lat ${lat.toFixed(2)}″ speed ${speed.toFixed(5)}`,
+  };
+}
+
 const key = (row: { utc: string; body: string }) => `${row.utc} ${row.body}`;
+
+describe("the baseline comparison", () => {
+  const good = { longitude: 10, latitude: 1, speedDegPerDay: 0.5 };
+  const reference = { lon: 10, lat: 1, speed: 0.5, deltaT: 69 };
+
+  it("accepts an exact match", () => {
+    expect(differences(good, reference)).toMatchObject({ position: false, speed: false, invalid: false });
+  });
+
+  it.each([NaN, Infinity, undefined, null])("rejects %s in any value of either side", (bad) => {
+    for (const field of Object.keys(good)) {
+      expect(differences({ ...good, [field]: bad }, reference).invalid).toBe(true);
+    }
+    for (const field of Object.keys(reference)) {
+      expect(differences(good, { ...reference, [field]: bad }).invalid).toBe(true);
+    }
+  });
+});
 
 describe("apparent positions against the Swiss baseline", () => {
   it("matches every row within 1″ in longitude and latitude, and 0.001°/day in speed", () => {
@@ -106,25 +148,18 @@ describe("apparent positions against the Swiss baseline", () => {
         elevation: row.topo.elevation,
       };
       // The reference's own ΔT, so the ephemeris is tested apart from ours.
-      const compare = (reference: { lon: number; lat: number; speed: number; deltaT: number }) => {
-        const got = apparentEcliptic(
-          row.body as BodyName,
-          jdUt,
-          observer,
-          jdUt + reference.deltaT / 86400,
+      const compare = (reference: Reference) =>
+        differences(
+          apparentEcliptic(row.body as BodyName, jdUt, observer, jdUt + reference.deltaT / 86400),
+          reference,
         );
-        const lon = arcsecBetween(got.longitude, reference.lon);
-        const lat = (got.latitude - reference.lat) * 3600;
-        const speed = got.speedDegPerDay - reference.speed;
-        return {
-          position: Math.abs(lon) > 1 || Math.abs(lat) > 1,
-          speed: Math.abs(speed) > 0.001,
-          text: `lon ${lon.toFixed(2)}″ lat ${lat.toFixed(2)}″ speed ${speed.toFixed(5)}`,
-        };
-      };
       const label = `${key(row)}${row.topo ? " topo" : ""}`;
 
       const swiss = compare(row);
+      if (swiss.invalid) {
+        failures.push(`${label}: not a finite number against Swiss`);
+        continue;
+      }
       const missed = (["position", "speed"] as const).filter((what) => swiss[what]);
       if (missed.length === 0) continue;
 
@@ -147,7 +182,7 @@ describe("apparent positions against the Swiss baseline", () => {
         continue;
       }
       const jpl = compare(reference);
-      if (jpl.position || jpl.speed) failures.push(`${label} vs Horizons: ${jpl.text}`);
+      if (jpl.invalid || jpl.position || jpl.speed) failures.push(`${label} vs Horizons: ${jpl.text}`);
     }
 
     expect(baseline.positions.length).toBe(20000);
