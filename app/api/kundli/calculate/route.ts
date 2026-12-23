@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { ZodError } from "zod";
 import { kundliRequestSchema } from "@/lib/kundli/schema";
 import { runKundliPipeline } from "@/lib/kundli/pipeline";
@@ -66,7 +66,13 @@ export async function POST(request: NextRequest) {
   try {
     // Inside the try: it throws if the ephemeris file cannot be opened.
     const base = getEphemerisProvider(input.provider);
-    const provider = input.live ? new HeldSmallBodyProvider(base) : base;
+    let provider = base;
+    if (input.live) {
+      const held = new HeldSmallBodyProvider(base);
+      // Lets background small-body fetches finish after the reply is sent.
+      after(() => held.settled());
+      provider = held;
+    }
     const result = await runKundliPipeline({
       provider,
       birthDetails,
