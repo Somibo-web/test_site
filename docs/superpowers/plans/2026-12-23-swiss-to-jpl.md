@@ -189,3 +189,37 @@ return normalizeDegrees(23.76024004 + precession + nutation(jdTtFromUt(julianDay
 - [ ] **Step 4:** Remove `sweph` (`npm uninstall sweph`), its `serverExternalPackages` entry, the old provider and the script. Replace "Swiss Ephemeris" in visible text with "NASA JPL DE440".
 - [ ] **Step 5:** Run `npm run typecheck && npm test && npm run build`. Expected: all pass. `git grep -i "sweph" -- app lib components package.json` returns nothing.
 - [ ] **Step 6:** Run the app. Calculate one geocentric and one topocentric chart, a transit, and a PDF export, and compare with screenshots taken before the change. Commit: `feat: replace Swiss Ephemeris with NASA JPL`
+
+---
+
+## Added 2026-12-23: BizPandit conventions and live chart
+
+Owner decisions: follow BizPandit's calculation rules (`vedic-astro-api`), calculation rules only, Devyakt the same; add a live current chart.
+
+**Order:** Tasks 1 to 7, then 9, then 8, then 10 and 11. Task 9 needs `sweph`, which Task 8 removes. Tasks 1 to 8 keep the old conventions, so engine differences and convention differences are never mixed.
+
+### Task 9: Record the BizPandit-convention baseline
+
+**Files:** Create `scripts/record-bizpandit-baseline.mjs`, `__tests__/fixtures/bizpandit-baseline.json`
+
+- [ ] With `sweph`, seeded and reproducible: true node (`SE_TRUE_NODE`) longitude and speed at 500 instants 1900 to 2100; 200 ascendant and Placidus cusp cases using geocentric latitude `atan((1 - 0.00669437999014) * tan(lat))`, sidereal under the new KP ayanamsa below; the new ayanamsa at 100 instants. Store Swiss ΔT per row. Commit.
+
+New KP ayanamsa (as in `vedic-astro-api/vedicastro/VedicAstro.py`): `SE_SIDM_KRISHNAMURTI + (10.20 + 0.13703 * (jdUt - 2448079.570139) / 365.25) arcsec`.
+
+### Task 10: Apply BizPandit conventions
+
+**Files:** Modify `lib/astrology/sidereal.ts`, `lib/astrology/nodes.ts`, `lib/astrology/cusps.ts` or `ascendant.ts`, `lib/kundli/pipeline.ts`, `lib/kundli/transitPipeline.ts`, the visible labels; test `__tests__/bizpanditConventions.test.ts`
+
+- [ ] `krishnamurtiAyanamsa` adds the correction above (within 1″ of the Task 9 rows).
+- [ ] Rahu is the true (osculating) node computed from the DE440s Moon position and velocity in the ecliptic of date; Ketu is Rahu + 180 (within 60″ of Task 9 rows; report the actual largest difference). Rahu's motion comes from its speed.
+- [ ] Ascendant and Placidus cusps use geocentric latitude (within 1″ of Task 9 rows). Rise/set and topocentric positions keep geodetic latitude.
+- [ ] KP ayanamsa is the default in the pipeline and UI.
+- [ ] Run the app and check one chart. Commit.
+
+### Task 11: Live current chart
+
+**Files:** Modify `app/page.tsx` (reuse the existing chart, table and button components; no new UI components)
+
+- [ ] A "Live" toggle next to "Current Position": while on, recalculate for the present instant at the form's location every 30 seconds, without scrolling or losing the selected row; show the time the positions are for. Stop when toggled off, when the form is edited, or when the tab is hidden. Never overlap requests.
+- [ ] Small bodies come from JPL Horizons over the network: refresh them at most every 10 minutes.
+- [ ] Run the app and watch two refreshes: the Moon's longitude advances and no errors appear. Commit.
