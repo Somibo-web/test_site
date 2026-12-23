@@ -19,6 +19,7 @@ import { JplStatusBadge } from "@/components/kundli/JplStatusBadge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { startLiveLoop } from "@/lib/live/liveLoop";
 import { isoToDisplayDate } from "@/lib/format/date";
+import { readApiResponse } from "@/lib/format/apiResponse";
 import type { KundliCalculationResult, PlanetResult, TransitResult } from "@/types/astrology";
 
 const LIVE_INTERVAL_MS = 30_000;
@@ -78,11 +79,7 @@ async function requestKundli(
     }),
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error ?? "The ephemeris did not return a valid position for this request.");
-  }
-  return data as KundliCalculationResult;
+  return readApiResponse<KundliCalculationResult>(res, "The ephemeris did not return a valid position for this request.");
 }
 
 export default function Page() {
@@ -99,13 +96,29 @@ export default function Page() {
   const [live, setLive] = React.useState(false);
   // The instant the live chart on screen is for; null until the first tick lands.
   const [liveAt, setLiveAt] = React.useState<string | null>(null);
+  // Set when Live stopped by itself, so that it is not mistaken for still running.
+  const [liveStopped, setLiveStopped] = React.useState(false);
+  const [positionsTab, setPositionsTab] = React.useState("natal");
+
+  // A transit is placed into one natal chart's houses; drop it when that chart changes.
+  function clearTransit() {
+    setTransitResult(null);
+    setSelectedTransitPlanet(null);
+    setPositionsTab("natal");
+  }
+
+  function stopLive() {
+    if (live) clearTransit();
+    setLive(false);
+    setLiveStopped(false);
+  }
 
   async function calculate(overrideTime?: { birthDate: string; birthTime: string; timezone: string }) {
     setLoading(true);
     setError(null);
     setResult(null);
-    setTransitResult(null);
-    setSelectedTransitPlanet(null);
+    clearTransit();
+    setLiveStopped(false);
 
     // Real (not fake) staged progress: each message corresponds to an
     // actual phase the request is about to enter.
@@ -134,7 +147,7 @@ export default function Page() {
   }
 
   function useCurrentTime() {
-    setLive(false);
+    stopLive();
     const tz = values.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const { birthDate, birthTime } = nowInTimezone(tz);
     setValues((v) => ({ ...v, birthDate, birthTime }));
@@ -162,7 +175,10 @@ export default function Page() {
       }
     }, LIVE_INTERVAL_MS);
     const stopWhenHidden = () => {
-      if (document.hidden) setLive(false);
+      if (!document.hidden) return;
+      // Only Live's own start and stop clear the transit, and no transit can be made while it runs.
+      setLive(false);
+      setLiveStopped(true);
     };
     document.addEventListener("visibilitychange", stopWhenHidden);
     stopWhenHidden();
@@ -196,8 +212,9 @@ export default function Page() {
           Positions are computed with <b>NASA JPL DE440</b> for the Sun, Moon and planets, and retrieved from{" "}
           <b>NASA/JPL Horizons</b> for Chiron and the small bodies Kuber/Vishwakerma/Manmatha — both as apparent
           ecliptic longitude of date, from the same observer, so they combine without an offset. Rahu/Ketu are the
-          Moon&apos;s true (osculating) node from the same DE440 data, and the Ascendant is a formula computation. Every value is for the exact requested date/time — not a live
-          telescope observation.
+          Moon&apos;s true (osculating) node from the same DE440 data, and the Ascendant is a formula computation. Every value is for the exact requested date/time, except that on a
+          live chart a small-body position may be held from a few minutes earlier, and is then labelled with its time.
+          None of it is a live telescope observation.
         </Alert>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
@@ -205,18 +222,20 @@ export default function Page() {
             <BirthDetailsForm
               values={values}
               onChange={(v) => {
-                setLive(false);
+                stopLive();
                 setValues(v);
               }}
               onSubmit={() => {
-                setLive(false);
+                stopLive();
                 calculate();
               }}
               onUseCurrentTime={useCurrentTime}
               live={live}
               onToggleLive={() => {
                 setLiveAt(null);
-                setLive((on) => !on);
+                setLiveStopped(false);
+                clearTransit();
+                setLive(!live);
               }}
               loading={loading}
               loadingStage={loadingStage}
@@ -224,6 +243,11 @@ export default function Page() {
             {live && (
               <Alert variant="info" className="text-xs">
                 {liveAt ? `Live: positions for ${liveAt}. Updates every 30 seconds.` : "Live: calculating…"}
+              </Alert>
+            )}
+            {liveStopped && (
+              <Alert variant="warn" className="text-xs">
+                Live stopped because this tab was hidden. Press Live to start it again.
               </Alert>
             )}
             {error && <Alert variant="error">{error}</Alert>}
@@ -246,12 +270,16 @@ export default function Page() {
                   <CardDescription>Current or any chosen date&apos;s planetary positions, placed into the natal houses below.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <TransitPanel
-                    natalResult={result}
-                    birthDetails={result.birthDetails}
-                    ayanamsa={values.ayanamsa}
-                    onTransitResult={setTransitResult}
-                  />
+                  {live ? (
+                    <EmptyState label="Transit is unavailable while Live is on, because the natal chart keeps moving." />
+                  ) : (
+                    <TransitPanel
+                      natalResult={result}
+                      birthDetails={result.birthDetails}
+                      ayanamsa={values.ayanamsa}
+                      onTransitResult={setTransitResult}
+                    />
+                  )}
                   {selectedTransitPlanet && (
                     <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
                       <span className="font-semibold text-neutral-900">
@@ -415,7 +443,7 @@ export default function Page() {
               </CardHeader>
               <CardContent>
                 {result ? (
-                  <Tabs defaultValue="natal">
+                  <Tabs value={positionsTab} onValueChange={setPositionsTab}>
                     <TabsList>
                       <TabsTrigger value="natal">Natal</TabsTrigger>
                       <TabsTrigger value="transit" disabled={!transitResult}>

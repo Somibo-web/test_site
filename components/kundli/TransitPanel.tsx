@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { KundliChart } from "@/components/kundli/KundliChart";
 import { CuspTable } from "@/components/kundli/CuspTable";
+import { readApiResponse } from "@/lib/format/apiResponse";
 import type { BirthDetails, KundliCalculationResult, TransitResult } from "@/types/astrology";
 
 type TransitChartView = "whole" | "cuspal" | "bhava" | "navamsa";
@@ -65,6 +66,16 @@ export function TransitPanel({
   const [error, setError] = React.useState<string | null>(null);
   const [chartView, setChartView] = React.useState<TransitChartView>("whole");
 
+  // A reply that arrives after this panel is gone belongs to a natal chart that
+  // no longer is on screen, so it must not be reported up.
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function calculateTransit(dt = dateTime, tz = timezone) {
     setLoading(true);
     setError(null);
@@ -99,10 +110,10 @@ export function TransitPanel({
           ayanamsa,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Transit calculation failed.");
-      setTransit(data as TransitResult);
-      onTransitResult?.(data as TransitResult);
+      const data = await readApiResponse<TransitResult>(res, "Transit calculation failed.");
+      if (!mounted.current) return;
+      setTransit(data);
+      onTransitResult?.(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error.");
     } finally {
