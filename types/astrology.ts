@@ -4,8 +4,8 @@
  */
 
 // Re-exported as part of the result shape. These are `import type` on
-// purpose: lib/astrology/panchangTimes.ts pulls in `sweph` (a native
-// module), and a type-only import is erased at compile time, so a client
+// purpose: lib/astrology/panchangTimes.ts reads the ephemeris file (Node
+// only), and a type-only import is erased at compile time, so a client
 // component importing KundliCalculationResult never drags it into the
 // browser bundle.
 import type { AshtakavargaResult } from "@/lib/astrology/ashtakavarga";
@@ -41,7 +41,7 @@ export interface PlanetResult {
   name: string;
   label?: string;
   type: ObjectType;
-  source: string; // "Swiss Ephemeris" | "JPL Horizons" | "DEMO DATA — NOT JPL"
+  source: string; // "NASA/JPL DE440 ..." | "JPL Horizons ..." | "DEMO DATA — NOT JPL"
 
   // Raw ephemeris output
   rawLongitude: number; // ecliptic-of-date / tropical longitude, degrees

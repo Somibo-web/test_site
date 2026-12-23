@@ -107,6 +107,11 @@ const turnAboutZ = ([x, y, z]: Vector, angle: number): Vector => [
 let ephemeris: Spk | undefined;
 const spk = () => (ephemeris ??= openSpk(path.join(process.cwd(), "data", "de440s.bsp")));
 
+/** Opens the ephemeris now, so a missing or damaged file fails the whole request. */
+export function loadEphemeris(): void {
+  spk();
+}
+
 /**
  * Geocentric position and velocity of a place on the Earth, km and km/s, in the
  * J2000 equatorial frame. UT is used as UT1 and polar motion is ignored.

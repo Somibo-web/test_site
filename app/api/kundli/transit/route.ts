@@ -44,9 +44,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const provider = getEphemerisProvider(input.provider);
-
   try {
+    // Inside the try: it throws if the ephemeris file cannot be opened.
+    const provider = getEphemerisProvider(input.provider);
     const result = await runTransitPipeline({
       provider,
       transitDate: input.transitDate,

@@ -21,7 +21,7 @@ export const STANDARD_PLANETS: PlanetTarget[] = [
 
 export const NODES: PlanetTarget[] = [
   // Rahu/Ketu are not JPL targets — they are derived from the Moon's mean
-  // orbital node, computed in lib/astrology (swiss-ephemeris-style formula
+  // orbital node, computed in lib/astrology (mean-node formula
   // or via VECTORS on the Moon). Kept here only for chart/table iteration.
   { name: "Rahu", designation: "MEAN_NODE", type: "node" },
   { name: "Ketu", designation: "MEAN_NODE+180", type: "node" },

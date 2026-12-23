@@ -220,7 +220,7 @@ props: {
   ayanamsa: "lahiri" | "krishnamurti" }
 ```
 
-There is deliberately **no ephemeris-source field**. The server routes each object to Swiss Ephemeris or JPL Horizons by capability; the correct answer was always "Swiss where it works, JPL where it must", and offering the choice meant one branch always produced warnings instead of positions.
+There is deliberately **no ephemeris-source field**. The server routes each object to the local DE440 file or JPL Horizons by capability; the correct answer was always "DE440 where it works, Horizons where it must", and offering the choice meant one branch always produced warnings instead of positions.
 
 Defaults (`DEFAULT_FORM_VALUES`): 1986-01-01, 04:06:00, Mumbai, 19.0760 / 72.8777, `Asia/Kolkata`, 14 m, geocentric, all targets selected, ayanamsa **`krishnamurti`** (KP houses are conventionally paired with the KP ayanamsa).
 

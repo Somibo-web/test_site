@@ -136,7 +136,7 @@ export default function Page() {
 
       <main className="max-w-7xl space-y-6 pr-6 py-8">
         <Alert variant="info">
-          Positions are computed with <b>Swiss Ephemeris</b> for the Sun, Moon and planets, and retrieved from{" "}
+          Positions are computed with <b>NASA JPL DE440</b> for the Sun, Moon and planets, and retrieved from{" "}
           <b>NASA/JPL Horizons</b> for Chiron and the small bodies Kuber/Vishwakerma/Manmatha — both as apparent
           ecliptic longitude of date, from the same observer, so they combine without an offset. Rahu/Ketu and the
           Ascendant are formula computations. Every value is for the exact requested date/time — not a live

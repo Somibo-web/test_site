@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { HybridEphemerisProvider } from "@/lib/ephemeris/hybridProvider";
-import { SwissEphemerisProvider } from "@/lib/ephemeris/swissEphemerisProvider";
+import { DeEphemerisProvider } from "@/lib/ephemeris/deProvider";
 import { STANDARD_PLANETS, MINOR_BODIES, CHIRON } from "@/lib/jpl/targets";
 import type { PlanetTarget } from "@/types/astrology";
 
@@ -11,20 +11,19 @@ const OBSERVER = { latitude: 19.076, longitude: 72.8777, elevation: 14 };
  * Routing only — these tests never hit the network. Anything routed to JPL
  * is asserted by capability, not by calling it.
  */
-describe("Swiss Ephemeris coverage", () => {
-  const swiss = new SwissEphemerisProvider();
+describe("DE440 coverage", () => {
+  const de = new DeEphemerisProvider();
 
   it("covers the Sun, Moon and the eight planets", () => {
     for (const target of STANDARD_PLANETS) {
-      expect(swiss.supportsTarget(target), target.name).toBe(true);
+      expect(de.supportsTarget(target), target.name).toBe(true);
     }
-    expect(SwissEphemerisProvider.SUPPORTED_NAMES).toHaveLength(10);
   });
 
   it("does not claim to cover Chiron or the X/Y/Z small bodies", () => {
-    expect(swiss.supportsTarget(CHIRON)).toBe(false);
+    expect(de.supportsTarget(CHIRON)).toBe(false);
     for (const target of MINOR_BODIES) {
-      expect(swiss.supportsTarget(target), target.name).toBe(false);
+      expect(de.supportsTarget(target), target.name).toBe(false);
     }
   });
 });
@@ -32,24 +31,24 @@ describe("Swiss Ephemeris coverage", () => {
 describe("HybridEphemerisProvider", () => {
   const hybrid = new HybridEphemerisProvider();
 
-  it("computes every standard planet locally, from Swiss Ephemeris", async () => {
+  it("computes every standard planet locally, from JPL DE440", async () => {
     for (const target of STANDARD_PLANETS) {
       const raw = await hybrid.getPosition(target, UTC, "geocentric", OBSERVER);
-      expect(raw.source, target.name).toContain("Swiss Ephemeris");
+      expect(raw.source, target.name).toContain("NASA/JPL DE440");
       expect(raw.tropicalLongitude).toBeGreaterThanOrEqual(0);
       expect(raw.tropicalLongitude).toBeLessThan(360);
       expect(raw.requestUrl, `${target.name} should need no network request`).toBeUndefined();
     }
   });
 
-  it("returns the same numbers as Swiss Ephemeris alone for the bodies it routes there", async () => {
-    const swiss = new SwissEphemerisProvider();
+  it("returns the same numbers as DE440 alone for the bodies it routes there", async () => {
+    const de = new DeEphemerisProvider();
     const sun = STANDARD_PLANETS.find((p) => p.name === "Sun")!;
     const viaHybrid = await hybrid.getPosition(sun, UTC, "geocentric", OBSERVER);
-    const viaSwiss = await swiss.getPosition(sun, UTC, "geocentric", OBSERVER);
-    expect(viaHybrid.tropicalLongitude).toBe(viaSwiss.tropicalLongitude);
-    expect(viaHybrid.tropicalLatitude).toBe(viaSwiss.tropicalLatitude);
-    expect(viaHybrid.speedDegPerDay).toBe(viaSwiss.speedDegPerDay);
+    const viaDe = await de.getPosition(sun, UTC, "geocentric", OBSERVER);
+    expect(viaHybrid.tropicalLongitude).toBe(viaDe.tropicalLongitude);
+    expect(viaHybrid.tropicalLatitude).toBe(viaDe.tropicalLatitude);
+    expect(viaHybrid.speedDegPerDay).toBe(viaDe.speedDegPerDay);
   });
 
   it("passes topocentric mode through to the underlying provider", async () => {
@@ -63,8 +62,8 @@ describe("HybridEphemerisProvider", () => {
 
   it("keeps each object's own source string rather than blending them", async () => {
     const raw = await hybrid.getPosition(STANDARD_PLANETS[0], UTC, "geocentric", OBSERVER);
-    expect(raw.source).toMatch(/Swiss Ephemeris/);
-    expect(raw.source).not.toMatch(/JPL/);
+    expect(raw.source).toMatch(/DE440/);
+    expect(raw.source).not.toMatch(/Horizons/);
   });
 
   it("preserves the caller's target order in getPositions", async () => {

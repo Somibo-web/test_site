@@ -6,13 +6,14 @@ const nextConfig: NextConfig = {
     // otherwise makes Next infer C:\Users\rakhy\Downloads as the root.
     root: __dirname,
   },
-  // `sweph` (lib/ephemeris/swissEphemerisProvider.ts) ships a native .node
-  // addon. Bundling it (the default for server code) breaks native module
-  // loading — it must be require()'d directly by Node at runtime instead.
+  // The ephemeris file is opened from process.cwd() at runtime
+  // (lib/astronomy/apparent.ts), so it is listed here to be deployed with the
+  // API routes. scripts/fetch-de440s.mjs downloads it on install.
   // NOTE: do NOT set `output: "export"`. This app has POST route handlers
-  // (app/api/kundli/calculate) that need a Node server, and static export
-  // also forces `sweph` to be bundled, which breaks its native addon.
-  serverExternalPackages: ["sweph"],
+  // (app/api/kundli/calculate) that need a Node server.
+  outputFileTracingIncludes: {
+    "/api/kundli/*": ["./data/de440s.bsp"],
+  },
 };
 
 export default nextConfig;

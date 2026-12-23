@@ -1,22 +1,21 @@
 import type { EphemerisProvider } from "./provider";
 import { JplHorizonsProvider } from "./jplProvider";
 import { MockEphemerisProvider } from "./mockProvider";
-import { SwissEphemerisProvider } from "./swissEphemerisProvider";
+import { DeEphemerisProvider } from "./deProvider";
 import { HybridEphemerisProvider } from "./hybridProvider";
 import { CachingEphemerisProvider } from "./cachingProvider";
 
 /**
- * Provider factory. The DEFAULT is HybridEphemerisProvider: Swiss Ephemeris
- * for the Sun, Moon and eight planets, JPL Horizons for Chiron and the
- * small bodies Swiss's zero-config Moshier mode cannot compute. See
- * hybridProvider.ts for why the two are safe to combine (matched quantity,
- * equinox-of-date and observer origin) — that reasoning is the reason this
- * is a default rather than a user-facing choice.
+ * Provider factory. The DEFAULT is HybridEphemerisProvider: JPL DE440 for the
+ * Sun, Moon and planets, JPL Horizons for Chiron and the small bodies DE440
+ * does not cover. See hybridProvider.ts for why the two are safe to combine
+ * (matched quantity, equinox-of-date and observer origin) — that reasoning is
+ * the reason this is a default rather than a user-facing choice.
  *
  * The single-source selections remain available for debugging and
  * comparison, and are no longer surfaced in the UI:
- *   "swiss" — Swiss Ephemeris alone; Chiron and X/Y/Z produce an honest
- *             per-object warning instead of a position.
+ *   "de"    — DE440 alone; Chiron and X/Y/Z produce an honest per-object
+ *             warning instead of a position.
  *   "jpl"   — JPL Horizons alone; every object over the network.
  *   "mock"  — clearly-labelled demo data, ONLY when explicitly requested
  *             (providerOverride or EPHEMERIS_PROVIDER=mock). Nothing is ever
@@ -28,13 +27,13 @@ export function getEphemerisProvider(providerOverride?: string): EphemerisProvid
   const base =
     selection === "mock"
       ? new MockEphemerisProvider()
-      : selection === "swiss"
-      ? new SwissEphemerisProvider()
+      : selection === "de"
+      ? new DeEphemerisProvider()
       : selection === "jpl"
       ? new JplHorizonsProvider()
       : new HybridEphemerisProvider();
   return new CachingEphemerisProvider(base);
 }
 
-export { JplHorizonsProvider, MockEphemerisProvider, SwissEphemerisProvider, HybridEphemerisProvider };
+export { JplHorizonsProvider, MockEphemerisProvider, DeEphemerisProvider, HybridEphemerisProvider };
 export type { EphemerisProvider };

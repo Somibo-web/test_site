@@ -22,26 +22,19 @@ const KRISHNAMURTI_METHOD_LABEL =
 
 /**
  * N.C. Lahiri's ayanamsa is defined relative to a fixed epoch value plus
- * the precession rate of the equinoxes. This implementation uses the
- * standard reference-epoch formula also used by Swiss Ephemeris's Lahiri
- * mode (SIDM_LAHIRI): a reference ayanamsa value at J2000.0 (or another
- * fixed reference date) plus a linear precession term, refined with the
- * IAU 2006 precession rate. This is a numerical approximation of the
- * official Lahiri (Indian government Calendar Reform Committee) value —
- * it is NOT a hardcoded constant subtracted from every longitude; it is
- * evaluated fresh for the Julian Day of each calculation.
- *
- * For production-grade agreement with Swiss Ephemeris to the arcsecond,
- * swap this for a direct call to Swiss Ephemeris (see README "Adding
- * SwissEphemerisProvider") — this module documents its own method
- * explicitly so any discrepancy against a reference chart is traceable.
+ * the precession rate of the equinoxes: a reference ayanamsa value at J2000.0
+ * plus a linear precession term at the IAU 2006 rate. This is a numerical
+ * approximation of the official Lahiri (Indian government Calendar Reform
+ * Committee) value — it is NOT a hardcoded constant subtracted from every
+ * longitude; it is evaluated fresh for the Julian Day of each calculation.
+ * The method is reported with every result so any discrepancy against a
+ * reference chart is traceable.
  */
 
 const J2000_JD = 2451545.0;
 
 // Lahiri ayanamsa at J2000.0 (2000-01-01 12:00 TT), degrees.
-// Reference: N.C. Lahiri / Indian Astronomical Ephemeris definition, as
-// reproduced in the Swiss Ephemeris documentation (astro.com/swisseph).
+// Reference: N.C. Lahiri / Indian Astronomical Ephemeris definition.
 const LAHIRI_AYANAMSA_AT_J2000 = 23.85675;
 
 // General precession in longitude, IAU 2006, arcsec/Julian century at J2000.

@@ -4,7 +4,7 @@ import { NAKSHATRAS, NAKSHATRA_SPAN_DEG, nakshatraFromSiderealLongitude } from "
  * Vimshottari Dasha — the 120-year planetary period cycle, derived from ONE
  * input: the Moon's sidereal longitude at birth. Nothing else in this file
  * touches an ephemeris; it is arithmetic on that single number, which is why
- * it lives here as a pure module (no `sweph`, no Node built-ins) and can be
+ * it lives here as a pure module (no ephemeris, no Node built-ins) and can be
  * imported by client components to expand deeper sub-period levels on
  * demand without another API round-trip.
  *

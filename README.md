@@ -1,8 +1,8 @@
 # Kundali
 
 A technical validation tool: enter birth details, compute planetary
-positions with **Swiss Ephemeris** and fetch small-body positions from
-**NASA/JPL Horizons**, convert them to **sidereal** coordinates (Lahiri or
+positions from **NASA JPL DE440** (a local file) and fetch small-body positions
+from **JPL Horizons**, convert them to **sidereal** coordinates (Lahiri or
 Krishnamurti/KP), calculate **Rashi / Nakshatra / Pada** and **KP
 Star/Sub/Sub-Sub Lord**, plus **Panchang**, **Vimshottari Dasha** and
 **Ashtakavarga**, and render a **North Indian style Kundali** — with every
@@ -95,9 +95,7 @@ general precession rate (5028.796195 arcsec/Julian century), not a fixed
 constant subtracted from every longitude. `siderealLongitude =
 normalize(tropicalLongitude - ayanamsa)`. The method string is included in
 every API response (`ayanamsa.method`) so a discrepancy against a reference
-chart is traceable to its source. For arcsecond-level agreement with
-Swiss Ephemeris's own Lahiri mode, swap this module for a direct Swiss
-Ephemeris call (see §15, "Adding another ephemeris provider").
+chart is traceable to its source.
 
 ## 5. Rashi / Nakshatra / Pada
 
@@ -134,8 +132,7 @@ tab in Calculation Details.
 
 Rahu/Ketu are not JPL targets — JPL has no "lunar node" body to query. They
 are computed from the **Mean Node** formula (Meeus, *Astronomical
-Algorithms*), the same family Swiss Ephemeris's `MEAN_NODE` mode
-implements. This choice (Mean, not True, Node) is explicit and appears in
+Algorithms*). This choice (Mean, not True, Node) is explicit and appears in
 every Rahu/Ketu result's `source`/`notes` fields — it is never picked
 silently.
 
@@ -213,7 +210,7 @@ npm run start
 | Variable | Default | Purpose |
 |---|---|---|
 | `JPL_HORIZONS_BASE_URL` | `https://ssd.jpl.nasa.gov/api/horizons.api` | Override only if JPL changes endpoints or you proxy the request. |
-| `EPHEMERIS_PROVIDER` | `hybrid` | `hybrid` (default: Swiss for the Sun/Moon/planets, JPL for Chiron and Kuber/Vishwakerma/Manmatha), `swiss`, `jpl`, or `mock` (DEMO DATA — NOT REAL, for UI dev without network access). |
+| `EPHEMERIS_PROVIDER` | `hybrid` | `hybrid` (default: DE440 for the Sun/Moon/planets, JPL Horizons for Chiron and Kuber/Vishwakerma/Manmatha), `de`, `jpl`, or `mock` (DEMO DATA — NOT REAL, for UI dev without network access). |
 
 No API key is required or invented for the public Horizons endpoint.
 
@@ -272,41 +269,34 @@ capability (`lib/ephemeris/hybridProvider.ts`):
 
 | Object | Source |
 | --- | --- |
-| Sun, Moon, Mercury … Pluto | Swiss Ephemeris, locally, no network |
+| Sun, Moon, Mercury … Pluto | NASA JPL DE440s, locally, no network |
 | Chiron, 2007 RH283 (Kuber), 1999 JV127 (Vishwakerma), 2008 FC76 (Manmatha) | JPL Horizons, over the network |
 | Rahu / Ketu | Neither — formula-derived (`lib/astrology/nodes.ts`) |
 | Ascendant, cusps | Neither — formula-derived (`ascendant.ts`, `cusps.ts`) |
 
 Offering the choice in the UI meant one branch always produced warnings
-instead of positions: Swiss's zero-config Moshier mode has no small-body
-ephemeris, and routing the Sun through JPL costs a network round-trip for a
-number the machine can compute exactly.
+instead of positions: DE440 has no ephemeris for the small bodies, and routing
+the planets through Horizons costs a network round-trip for numbers the local
+file already gives.
 
 **Mixing two ephemerides is only valid if both are asked for the same
 quantity, in the same frame, from the same origin.** All three are matched:
 
-| Requirement | Swiss Ephemeris | JPL Horizons |
+| Requirement | DE440 (`lib/astronomy/apparent.ts`) | JPL Horizons |
 | --- | --- | --- |
-| Quantity/plane | `calc_ut()` with no frame flags → apparent ecliptic lon/lat | `EPHEM_TYPE=OBSERVER`, `QUANTITIES=31` (ObsEcLon/ObsEcLat), not R.A./Dec |
-| Equinox | Ecliptic of date (`SEFLG_J2000` never passed) | True ecliptic and equinox of date |
-| Origin (geocentric) | Library default geocentre | `CENTER=500@399` |
-| Origin (topocentric) | `set_topo()` + `SEFLG_TOPOCTR` | `CENTER=coord@399` + `SITE_COORD` |
+| Quantity/plane | Apparent ecliptic lon/lat (light-time, deflection, aberration) | `EPHEM_TYPE=OBSERVER`, `QUANTITIES=31` (ObsEcLon/ObsEcLat), not R.A./Dec |
+| Equinox | True ecliptic and equinox of date | True ecliptic and equinox of date |
+| Origin (geocentric) | Earth's centre | `CENTER=500@399` |
+| Origin (topocentric) | The observer's place on the WGS84 ellipsoid | `CENTER=coord@399` + `SITE_COORD` |
 
 Both are therefore **tropical**. The sidereal conversion happens once, in
 `runKundliPipeline()`, subtracting the same per-Julian-Day ayanamsa from
 every object regardless of source — so no provider is ever handed an
 ayanamsa and a sidereal mismatch between them is impossible by construction.
 
-Verified empirically, not just by inspection — Mars, 1986-01-01 02:00 UTC,
-geocentric: Swiss gives 220.6217112°, JPL gives 220.6216952°, a difference of
-**0.058 arcseconds**. A J2000-vs-of-date frame mismatch would show as roughly
-0.19° (~690″) at that epoch.
-
-Swiss Ephemeris could instead compute the small bodies from orbital elements
-in `seorbel.txt`, putting everything behind one library. That is deliberately
-not done: it means shipping hand-entered elements whose epoch goes stale and
-integrating them locally, rather than reading JPL's own numerically
-integrated solution for the same body.
+The data file `data/de440s.bsp` (31 MB, 1849 to 2150) is not committed.
+`npm install` downloads and verifies it (`scripts/fetch-de440s.mjs`); a date
+outside its span is reported as not supported.
 
 ## 14. JPL fair-use considerations
 

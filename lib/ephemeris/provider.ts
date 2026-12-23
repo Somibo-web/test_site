@@ -24,7 +24,7 @@ export interface RawPosition {
  *  - JplHorizonsProvider — the real, default, production provider.
  *  - MockEphemerisProvider — clearly-labeled demo data for UI development
  *    ONLY, never used unless explicitly selected.
- * A SwissEphemerisProvider or MpcProvider could be added later without
+ * Another provider (e.g. MpcProvider) could be added later without
  * touching any caller of this interface.
  */
 export interface EphemerisProvider {

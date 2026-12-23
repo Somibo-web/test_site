@@ -200,7 +200,7 @@ export function BirthDetailsForm({
             </label>
           </div>
           <p className="text-xs text-neutral-500">
-            Computed via Swiss Ephemeris (SE_SIDM_KRISHNAMURTI) when set to Krishnamurti — the ayanamsa this app&apos;s
+            Krishnamurti is computed from IAU 2006 precession and nutation — the ayanamsa this app&apos;s
             Cuspal/Bhava Chalit charts are conventionally paired with.
           </p>
         </div>

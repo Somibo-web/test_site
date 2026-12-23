@@ -1,5 +1,5 @@
 import type { EphemerisProvider, ObserverLocation, RawPosition } from "./provider";
-import { apparentEcliptic, NAIF_TARGETS, type BodyName } from "@/lib/astronomy/apparent";
+import { apparentEcliptic, loadEphemeris, NAIF_TARGETS, type BodyName } from "@/lib/astronomy/apparent";
 import { julianDayFromUtcIso } from "@/lib/astrology/sidereal";
 import type { CalculationMode, PlanetTarget } from "@/types/astrology";
 
@@ -9,6 +9,10 @@ import type { CalculationMode, PlanetTarget } from "@/types/astrology";
  */
 export class DeEphemerisProvider implements EphemerisProvider {
   readonly name = "NASA/JPL DE440";
+
+  constructor() {
+    loadEphemeris();
+  }
 
   /** Exposed so a composite provider can route by capability. */
   supportsTarget(target: PlanetTarget): boolean {

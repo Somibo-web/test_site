@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Kundali",
-  description: "Planetary Position Validation & Kundali Calculator — Swiss Ephemeris, with NASA/JPL Horizons for small bodies.",
+  description: "Planetary Position Validation & Kundali Calculator — NASA JPL DE440, with JPL Horizons for small bodies.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
