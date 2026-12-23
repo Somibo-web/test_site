@@ -183,7 +183,7 @@ export interface CalculatePanchangOptions {
 
 export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResult {
   const { utcDateTime, timezone, latitude, longitude } = opts;
-  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "lahiri";
+  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "krishnamurti";
   const geo: ObserverLocation = { longitude, latitude, elevation: opts.elevation ?? 0 };
   const warnings: string[] = [];
 

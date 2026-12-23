@@ -38,7 +38,7 @@ For a birth time and location, the application calculates:
 
 The selectable targets are the Sun, Moon, Mercury through Pluto, Rahu, Ketu, Chiron, and three configured small bodies: `2007 RH283` (Kuber), `1999 JV127` (Vishwakerma), and `2008 FC76` (Manmatha).
 
-Rahu and Ketu are formula-derived mean lunar nodes; they are not queried from any ephemeris. The Ascendant is also formula-derived rather than an ephemeris target.
+Rahu and Ketu are the Moon's true (osculating) node, computed from its DE440s position and velocity; they are not queried as ephemeris targets. The Ascendant is also formula-derived rather than an ephemeris target.
 
 ## Repository Layout
 
@@ -98,10 +98,10 @@ The pipeline performs the following work:
 
 1. Converts local date/time plus IANA timezone to an ISO UTC instant.
 2. Computes Julian Day (UT).
-3. Calculates the tropical Ascendant using GMST, local sidereal time, mean obliquity, and spherical astronomy; it then converts the result to sidereal longitude.
-4. Calculates Placidus tropical cusps, converts them to sidereal coordinates, and records any individual Equal-house fallback at circumpolar latitudes.
+3. Calculates the tropical Ascendant using apparent sidereal time, true obliquity, the geocentric latitude, and spherical astronomy; it then converts the result to sidereal longitude.
+4. Calculates Placidus tropical cusps (with the same geocentric latitude), converts them to sidereal coordinates, and records any individual Equal-house fallback at circumpolar latitudes.
 5. Fetches selected provider-backed targets sequentially — DE440 locally for the Sun, Moon and planets, JPL Horizons over the network for Chiron and Kuber/Vishwakerma/Manmatha — then derives each object's sidereal, zodiac, house, KP, and Navamsa fields.
-6. Derives Rahu and Ketu from the mean-node formula.
+6. Derives Rahu and Ketu from the true node of the Moon's orbit.
 7. Builds Whole Sign, Cuspal, Bhava Chalit, and Navamsa charts.
 8. Derives Ashtakavarga, Vimshottari Dasha, and Panchang (see "Ashtakavarga, Dasha, and Panchang" below). None of these issues a second provider request; the first two read the sidereal longitudes already computed, and Panchang recomputes only the Sun and Moon locally.
 
@@ -133,7 +133,7 @@ sidereal longitude = normalize(tropical longitude - ayanamsa)
 
 Two methods are available:
 
-- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and IAU 1980 nutation in longitude; this is the UI default and is conventionally paired with KP/cuspal work.
+- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and IAU 1980 nutation in longitude, plus BizPandit's correction of 10.20″ + 0.13703″ × (years from 1 July 1990); this is the default in the pipeline and UI and is conventionally paired with KP/cuspal work.
 - `lahiri`: a documented J2000 reference-epoch and IAU 2006 precession-rate approximation calculated for each Julian Day.
 
 ### Chart systems
@@ -152,7 +152,7 @@ The Placidus cusp solver uses fixed-point iteration for intermediate cusps. If a
 - Rashi: 12 equal signs of 30 degrees.
 - Nakshatra: 27 equal divisions of 13 degrees 20 minutes, each with four Padas.
 - KP Lords: each Nakshatra is proportionally subdivided according to the Vimshottari Dasha cycle for Star, Sub, and Sub-Sub Lords.
-- Nodes: Rahu is the Meeus mean-node longitude; Ketu is Rahu plus 180 degrees.
+- Nodes: Rahu is the true (osculating) node of the Moon's orbit in the ecliptic of date; Ketu is Rahu plus 180 degrees.
 
 ## Ashtakavarga, Dasha, and Panchang
 

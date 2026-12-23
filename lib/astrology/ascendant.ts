@@ -1,13 +1,16 @@
 import { julianDayFromUtcIso, normalizeDegrees } from "./sidereal";
+import { gast, meanObliquity, nutation } from "@/lib/astronomy/frames";
+import { jdTtFromUt } from "@/lib/astronomy/time";
 
 /**
  * Ascendant (Lagna) via standard spherical-astronomy formulas (Meeus,
  * "Astronomical Algorithms"). This is a real, live computation from the
  * Julian Day and observer latitude/longitude — never a hardcoded value.
  *
- * Steps: Julian Day -> Greenwich Mean Sidereal Time -> Local Sidereal Time
- * (= RAMC, the Right Ascension of the Midheaven) -> mean obliquity of the
- * ecliptic for the date -> Ascendant longitude via the standard formula:
+ * Steps: Julian Day -> Greenwich sidereal time -> Local Sidereal Time (= RAMC,
+ * the Right Ascension of the Midheaven) -> obliquity of the ecliptic for the
+ * date -> Ascendant longitude via the standard formula (see SiderealFrame for
+ * which sidereal time and obliquity):
  *
  *   tan(Asc) = -cos(RAMC) / (sin(eps)*tan(lat) + cos(eps)*sin(RAMC))
  *
@@ -38,9 +41,44 @@ export function meanObliquityDeg(julianDayUt: number): number {
   );
 }
 
+/** WGS84 first eccentricity squared. */
+const EARTH_E2 = 0.00669437999014;
+
+/**
+ * The latitude of a place as seen from the Earth's centre. BizPandit's KP
+ * convention gives this, not the map (geodetic) latitude, to the Ascendant and
+ * cusp formulas.
+ */
+export function geocentricLatitudeDeg(geodeticLatitudeDeg: number): number {
+  return Math.atan((1 - EARTH_E2) * Math.tan(geodeticLatitudeDeg * DEG2RAD)) * RAD2DEG;
+}
+
+/**
+ * "apparent" (the default) is apparent sidereal time with the true obliquity, so
+ * longitudes count from the true equinox of date, as the planets and the
+ * ayanamsa do. "mean" leaves nutation out: the old Swiss-based app did, and it
+ * is kept to compare with that baseline.
+ */
+export type SiderealFrame = "apparent" | "mean";
+
+/** Greenwich sidereal time and obliquity of the ecliptic, degrees. */
+export function siderealTimeAndObliquity(julianDayUt: number, frame: SiderealFrame) {
+  if (frame === "mean") {
+    return {
+      siderealTimeDeg: greenwichMeanSiderealTimeDeg(julianDayUt),
+      obliquityDeg: meanObliquityDeg(julianDayUt),
+    };
+  }
+  const jdTt = jdTtFromUt(julianDayUt);
+  return {
+    siderealTimeDeg: gast(julianDayUt, jdTt) * RAD2DEG,
+    obliquityDeg: (meanObliquity(jdTt) + nutation(jdTt).deps) * RAD2DEG,
+  };
+}
+
 export interface AscendantCalculation {
   julianDayUt: number;
-  gmstDeg: number;
+  siderealTimeDeg: number; // At Greenwich
   ramcDeg: number; // Local sidereal time in degrees
   obliquityDeg: number;
   tropicalLongitude: number;
@@ -49,12 +87,12 @@ export interface AscendantCalculation {
 export function calculateTropicalAscendant(
   utcIsoDateTime: string,
   latitude: number,
-  longitude: number
+  longitude: number,
+  frame: SiderealFrame = "apparent"
 ): AscendantCalculation {
   const julianDayUt = julianDayFromUtcIso(utcIsoDateTime);
-  const gmstDeg = greenwichMeanSiderealTimeDeg(julianDayUt);
-  const ramcDeg = normalizeDegrees(gmstDeg + longitude); // east longitude positive
-  const obliquityDeg = meanObliquityDeg(julianDayUt);
+  const { siderealTimeDeg, obliquityDeg } = siderealTimeAndObliquity(julianDayUt, frame);
+  const ramcDeg = normalizeDegrees(siderealTimeDeg + longitude); // east longitude positive
 
   const ramcRad = ramcDeg * DEG2RAD;
   const epsRad = obliquityDeg * DEG2RAD;
@@ -69,5 +107,5 @@ export function calculateTropicalAscendant(
   const descRad = Math.atan2(y, x);
   const tropicalLongitude = normalizeDegrees(descRad * RAD2DEG + 180);
 
-  return { julianDayUt, gmstDeg, ramcDeg, obliquityDeg, tropicalLongitude };
+  return { julianDayUt, siderealTimeDeg, ramcDeg, obliquityDeg, tropicalLongitude };
 }

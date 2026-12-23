@@ -3,7 +3,7 @@ import { STANDARD_PLANETS, MINOR_BODIES, CHIRON } from "@/lib/jpl/targets";
 import type { EphemerisProvider } from "@/lib/ephemeris/provider";
 import { localToUtcIso } from "@/lib/astrology/coordinates";
 import { julianDayFromUtcIso, ayanamsaForMethod, type AyanamsaMethod } from "@/lib/astrology/sidereal";
-import { meanNodeLongitude, meanNodeSpeedDegPerDay, NODE_CHOICE_LABEL } from "@/lib/astrology/nodes";
+import { lunarNode } from "@/lib/astrology/nodes";
 import { buildChart } from "@/lib/astrology/houses";
 import { buildCuspalChart, buildBhavaChalitChart } from "@/lib/astrology/bhava";
 import { navamsaFromSiderealLongitude, buildNavamsaChart } from "@/lib/astrology/navamsa";
@@ -38,7 +38,7 @@ export interface RunTransitPipelineOptions {
  */
 export async function runTransitPipeline(opts: RunTransitPipelineOptions): Promise<TransitResult> {
   const { provider, natalAscendant, natalCuspsSidereal } = opts;
-  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "lahiri";
+  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "krishnamurti";
   const warnings: string[] = [];
 
   const utcDateTime = localToUtcIso(opts.transitDate, opts.transitTime, opts.timezone);
@@ -93,14 +93,15 @@ export async function runTransitPipeline(opts: RunTransitPipelineOptions): Promi
 
   const shouldIncludeNodes = !requestedNames || requestedNames.includes("Rahu") || requestedNames.includes("Ketu");
   if (shouldIncludeNodes) {
-    const rahuTropical = meanNodeLongitude(julianDayUt);
-    const rahuSpeed = meanNodeSpeedDegPerDay();
+    const node = lunarNode(julianDayUt);
+    const rahuTropical = node.longitude;
+    const rahuSpeed = node.speedDegPerDay;
     planets.push(
       planetResultFromRaw(
         "Rahu",
         undefined,
         "node",
-        `Formula (${NODE_CHOICE_LABEL})`,
+        `Formula (${node.label})`,
         rahuTropical,
         null,
         null,
@@ -110,7 +111,7 @@ export async function runTransitPipeline(opts: RunTransitPipelineOptions): Promi
         natalCuspsSidereal,
         ayanamsaMethod,
         utcDateTime,
-        { notes: [`Node choice: ${NODE_CHOICE_LABEL}.`] }
+        { notes: [`Node choice: ${node.label}.`] }
       )
     );
     const ketuTropical = (rahuTropical + 180) % 360;
@@ -119,7 +120,7 @@ export async function runTransitPipeline(opts: RunTransitPipelineOptions): Promi
         "Ketu",
         undefined,
         "node",
-        `Formula (derived: Rahu + 180°, ${NODE_CHOICE_LABEL})`,
+        `Formula (derived: Rahu + 180°, ${node.label})`,
         ketuTropical,
         null,
         null,
@@ -129,7 +130,7 @@ export async function runTransitPipeline(opts: RunTransitPipelineOptions): Promi
         natalCuspsSidereal,
         ayanamsaMethod,
         utcDateTime,
-        { notes: [`Node choice: ${NODE_CHOICE_LABEL}.`] }
+        { notes: [`Node choice: ${node.label}.`] }
       )
     );
   }

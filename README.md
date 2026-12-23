@@ -87,12 +87,15 @@ numeric JPL body ID directly (Sun=10, Moon=301, Mercury=199, … Pluto=999).
   — the exact birth location. Selected via the "Calculation Mode" radio in
   the Birth Details form; the app never silently switches between the two.
 
-## 4. Lahiri sidereal conversion
+## 4. Sidereal conversion
 
-`lib/astrology/sidereal.ts` computes the Lahiri ayanamsa fresh for every
-Julian Day — a reference value at J2000.0 (23.85675°) plus the IAU 2006
-general precession rate (5028.796195 arcsec/Julian century), not a fixed
-constant subtracted from every longitude. `siderealLongitude =
+`lib/astrology/sidereal.ts` computes the ayanamsa fresh for every Julian Day,
+not a fixed constant subtracted from every longitude. The default is
+**Krishnamurti (KP)**: 23.76024004° at J2000.0, plus IAU 2006 precession, plus
+IAU 1980 nutation in longitude, plus BizPandit's correction of
+10.20″ + 0.13703″ × (years from 1 July 1990). **Lahiri** can be chosen instead:
+a reference value at J2000.0 (23.85675°) plus the IAU 2006 general precession
+rate (5028.796195 arcsec/Julian century). `siderealLongitude =
 normalize(tropicalLongitude - ayanamsa)`. The method string is included in
 every API response (`ayanamsa.method`) so a discrepancy against a reference
 chart is traceable to its source.
@@ -131,18 +134,22 @@ tab in Calculation Details.
 ## 6. Rahu / Ketu
 
 Rahu/Ketu are not JPL targets — JPL has no "lunar node" body to query. They
-are computed from the **Mean Node** formula (Meeus, *Astronomical
-Algorithms*). This choice (Mean, not True, Node) is explicit and appears in
-every Rahu/Ketu result's `source`/`notes` fields — it is never picked
-silently.
+are the Moon's **True Node** (osculating node): where the plane of the Moon's
+orbit at that instant, taken from its DE440s position and velocity, crosses the
+ecliptic of date. Ketu is Rahu + 180°. Because the true node oscillates, Rahu is
+sometimes direct, not retrograde. This choice (True, not Mean, Node) is explicit
+and appears in every Rahu/Ketu result's `source`/`notes` fields — it is never
+picked silently.
 
 ## 7. Ascendant
 
 Also not a JPL query — the Ascendant is computed from a standard spherical-
 astronomy formula (`lib/astrology/ascendant.ts`): Julian Day → Greenwich
-Mean Sidereal Time → Local Sidereal Time (RAMC) → mean obliquity of the
+apparent sidereal time → Local Sidereal Time (RAMC) → true obliquity of the
 ecliptic → `atan2`-based ascendant formula, then converted to sidereal the
-same way every other object is.
+same way every other object is. The Ascendant and Placidus cusps use the
+**geocentric** latitude (BizPandit's KP convention); rise/set and topocentric
+positions use the map (geodetic) latitude.
 
 ## 8. The Kuber / Vishwakerma / Manmatha minor bodies — known open question
 
@@ -242,7 +249,7 @@ Response (abbreviated):
   "birthDetails": { "...": "..." },
   "utcDateTime": "1985-12-31T22:36:00.000Z",
   "julianDayUt": 2446431.4416666667,
-  "ayanamsa": { "value": 23.661, "method": "Lahiri (...)" },
+  "ayanamsa": { "value": 23.565, "method": "Krishnamurti / KP ayanamsa: (...)" },
   "ascendant": { "rashi": "Scorpio", "degree": 3, "minute": 43, "...": "..." },
   "planets": [ { "name": "Sun", "source": "NASA/JPL Horizons (...)", "...": "..." } ],
   "chart": { "ascendant": { "...": "..." }, "houses": [ { "house": 1, "rashi": "Scorpio", "objects": ["Me", "Sa"] } ] },
@@ -426,6 +433,6 @@ identity question (see §8); no other unresolved discrepancies as of this
 verification pass.
 
 **15. Assumptions made:** none beyond what's already documented — the
-verification used the app's existing default configuration (geocentric,
+verification used the app's default configuration at the time (geocentric,
 OBSERVER/QUANTITIES=31, Lahiri). No values were adjusted to force agreement
 with the reference chart, per spec §15/§20/§25.

@@ -11,9 +11,9 @@ import { localToUtcIso, motionFromSpeed } from "@/lib/astrology/coordinates";
 import { julianDayFromUtcIso, tropicalToSidereal, type AyanamsaMethod } from "@/lib/astrology/sidereal";
 import { rashiFromSiderealLongitude } from "@/lib/astrology/rashi";
 import { nakshatraFromSiderealLongitude } from "@/lib/astrology/nakshatra";
-import { calculateTropicalAscendant } from "@/lib/astrology/ascendant";
+import { calculateTropicalAscendant, geocentricLatitudeDeg } from "@/lib/astrology/ascendant";
 import { buildChart, houseOfLongitude } from "@/lib/astrology/houses";
-import { meanNodeLongitude, meanNodeSpeedDegPerDay, NODE_CHOICE_LABEL } from "@/lib/astrology/nodes";
+import { lunarNode, type NodeType } from "@/lib/astrology/nodes";
 import { kpLordsFromSiderealLongitude } from "@/lib/astrology/kp";
 import { calculatePlacidusCusps } from "@/lib/astrology/cusps";
 import { cuspalHouseOfLongitude, bhavaChalitHouseOfLongitude, buildCuspalChart, buildBhavaChalitChart } from "@/lib/astrology/bhava";
@@ -27,7 +27,17 @@ export interface RunKundliPipelineOptions {
   birthDetails: BirthDetails;
   selectedTargetNames?: string[]; // if omitted, uses all standard planets + minor bodies
   includeMinorBodies?: boolean;
-  ayanamsaMethod?: AyanamsaMethod; // defaults to "lahiri" — see lib/astrology/sidereal.ts
+  ayanamsaMethod?: AyanamsaMethod; // defaults to "krishnamurti" — see lib/astrology/sidereal.ts
+  /** Defaults to "true". "mean" is for comparison with the old Swiss baseline. */
+  nodeType?: NodeType;
+  /**
+   * How the Ascendant and cusps are worked out. "bizpandit" (the default) uses
+   * geocentric latitude, apparent sidereal time and true obliquity.
+   * "swissBaseline" uses geodetic latitude and leaves nutation out, for
+   * comparison with the old Swiss baseline. Rise/set and topocentric positions
+   * always use the geodetic latitude.
+   */
+  houses?: "bizpandit" | "swissBaseline";
 }
 
 export function planetResultFromRaw(
@@ -98,14 +108,17 @@ export function planetResultFromRaw(
 
 export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise<KundliCalculationResult> {
   const { provider, birthDetails } = opts;
-  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "lahiri";
+  const ayanamsaMethod: AyanamsaMethod = opts.ayanamsaMethod ?? "krishnamurti";
   const warnings: string[] = [];
 
   const utcDateTime = localToUtcIso(birthDetails.birthDate, birthDetails.birthTime, birthDetails.timezone);
   const julianDayUt = julianDayFromUtcIso(utcDateTime);
 
   // --- Ascendant (never from JPL — a formula computation from birth data) ---
-  const ascCalc = calculateTropicalAscendant(utcDateTime, birthDetails.latitude, birthDetails.longitude);
+  const bizpanditHouses = opts.houses !== "swissBaseline";
+  const houseLatitude = bizpanditHouses ? geocentricLatitudeDeg(birthDetails.latitude) : birthDetails.latitude;
+  const siderealFrame = bizpanditHouses ? "apparent" : "mean";
+  const ascCalc = calculateTropicalAscendant(utcDateTime, houseLatitude, birthDetails.longitude, siderealFrame);
   const ascSidereal = tropicalToSidereal(ascCalc.tropicalLongitude, julianDayUt, ayanamsaMethod);
   const ascRashi = rashiFromSiderealLongitude(ascSidereal.siderealLongitude);
   const ascNak = nakshatraFromSiderealLongitude(ascSidereal.siderealLongitude);
@@ -123,7 +136,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
     kpStarLord: ascKp.starLord,
     kpSubLord: ascKp.subLord,
     kpSubSubLord: ascKp.subSubLord,
-    source: "Formula (Meeus GMST + mean obliquity + spherical ascendant formula), see lib/astrology/ascendant.ts",
+    source: `Formula (${bizpanditHouses ? "apparent sidereal time + true obliquity" : "mean sidereal time + mean obliquity"} + spherical ascendant formula, ${bizpanditHouses ? "geocentric" : "geodetic"} latitude), see lib/astrology/ascendant.ts`,
     navamsaRashi: ascNavamsa.rashi.name,
     navamsaRashiSanskrit: ascNavamsa.rashi.sanskrit,
     navamsaDegreeInPart: ascNavamsa.degreeInNavamsaPart,
@@ -132,7 +145,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
   // --- Placidus house cusps (for the Cuspal/KP chart and Bhava Chalit chart —
   // this app's default remains Whole Sign, see lib/astrology/houses.ts; these
   // are additional views, not a replacement). ---
-  const placidus = calculatePlacidusCusps(julianDayUt, birthDetails.latitude, birthDetails.longitude);
+  const placidus = calculatePlacidusCusps(julianDayUt, houseLatitude, birthDetails.longitude, siderealFrame);
   const cuspsSidereal = placidus.cuspsTropical.map(
     (trop) => tropicalToSidereal(trop, julianDayUt, ayanamsaMethod).siderealLongitude
   );
@@ -217,14 +230,15 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
   // Rahu / Ketu — formula-derived, not from the ephemeris provider.
   const shouldIncludeNodes = !requestedNames || requestedNames.includes("Rahu") || requestedNames.includes("Ketu");
   if (shouldIncludeNodes) {
-    const rahuTropical = meanNodeLongitude(julianDayUt);
-    const rahuSpeed = meanNodeSpeedDegPerDay();
+    const node = lunarNode(julianDayUt, opts.nodeType);
+    const rahuTropical = node.longitude;
+    const rahuSpeed = node.speedDegPerDay;
     planets.push(
       planetResultFromRaw(
         "Rahu",
         undefined,
         "node",
-        `Formula (${NODE_CHOICE_LABEL})`,
+        `Formula (${node.label})`,
         rahuTropical,
         null,
         null,
@@ -234,7 +248,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
         cuspsSidereal,
         ayanamsaMethod,
         utcDateTime,
-        { notes: [`Node choice: ${NODE_CHOICE_LABEL}.`] }
+        { notes: [`Node choice: ${node.label}.`] }
       )
     );
     const ketuTropical = (rahuTropical + 180) % 360;
@@ -243,7 +257,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
         "Ketu",
         undefined,
         "node",
-        `Formula (derived: Rahu + 180°, ${NODE_CHOICE_LABEL})`,
+        `Formula (derived: Rahu + 180°, ${node.label})`,
         ketuTropical,
         null,
         null,
@@ -253,7 +267,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
         cuspsSidereal,
         ayanamsaMethod,
         utcDateTime,
-        { notes: [`Node choice: ${NODE_CHOICE_LABEL}.`] }
+        { notes: [`Node choice: ${node.label}.`] }
       )
     );
   }

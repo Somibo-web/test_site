@@ -232,7 +232,7 @@ describe("calculatePanchang against the Swiss baseline charts", () => {
         latitude: input.latitude,
         longitude: input.longitude,
         elevation: input.elevation,
-        ayanamsaMethod: "krishnamurti",
+        ayanamsaMethod: "krishnamurti-uncorrected",
       });
       const want = response.panchang;
       const same = (field: string, a: unknown, b: unknown) => {

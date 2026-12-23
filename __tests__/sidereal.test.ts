@@ -3,7 +3,7 @@ import baseline from "./fixtures/swiss-baseline.json";
 import {
   normalizeDegrees,
   lahiriAyanamsa,
-  krishnamurtiAyanamsa,
+  uncorrectedKrishnamurtiAyanamsa,
   tropicalToSidereal,
   julianDayFromUtcIso,
 } from "@/lib/astrology/sidereal";
@@ -45,7 +45,7 @@ describe("tropicalToSidereal", () => {
   });
 });
 
-describe("krishnamurtiAyanamsa", () => {
+describe("uncorrectedKrishnamurtiAyanamsa", () => {
   const cases: Array<[number, number]> = [
     [2415020.5, 22.36852076],
     [2433282.5, 23.06095519],
@@ -56,12 +56,12 @@ describe("krishnamurtiAyanamsa", () => {
   ];
 
   it.each(cases)("is within 1 arcsecond at JD %f", (jd, expected) => {
-    expect(Math.abs(krishnamurtiAyanamsa(jd) - expected)).toBeLessThan(ARCSEC);
+    expect(Math.abs(uncorrectedKrishnamurtiAyanamsa(jd) - expected)).toBeLessThan(ARCSEC);
   });
 
   it("is within 1 arcsecond of every ayanamsa row in the Swiss baseline", () => {
     const misses = baseline.ayanamsa
-      .map((row) => ({ jdUt: row.jdUt, expected: row.value, actual: krishnamurtiAyanamsa(row.jdUt) }))
+      .map((row) => ({ jdUt: row.jdUt, expected: row.value, actual: uncorrectedKrishnamurtiAyanamsa(row.jdUt) }))
       .filter((r) => !(Math.abs(r.actual - r.expected) < ARCSEC));
     expect(misses).toEqual([]);
   });

@@ -9,16 +9,22 @@ import { nutation } from "@/lib/astronomy/frames";
  * charts in this app are built around).
  *
  * krishnamurtiAyanamsa is a fixed value at J2000.0 plus IAU 2006 precession
- * plus nutation in longitude, all computed in this codebase (no external
+ * plus nutation in longitude plus BizPandit's correction, all computed in this codebase (no external
  * ephemeris library). It is pure and has no global state.
  */
 
-export type AyanamsaMethod = "lahiri" | "krishnamurti";
+/**
+ * "krishnamurti-uncorrected" is the KP ayanamsa without BizPandit's correction.
+ * The API does not offer it; tests use it to compare with the old Swiss baseline.
+ */
+export type AyanamsaMethod = "lahiri" | "krishnamurti" | "krishnamurti-uncorrected";
 
 const LAHIRI_METHOD_LABEL =
   "Lahiri (Chitra Paksha), reference epoch J2000.0 = 23.85675 deg + IAU2006 precession rate (5028.796195 arcsec/century) — an approximation, see lib/astrology/sidereal.ts.";
+const UNCORRECTED_METHOD_LABEL =
+  "Krishnamurti / KP ayanamsa: 23.76024004 deg at J2000.0 + IAU2006 precession + nutation in longitude";
 const KRISHNAMURTI_METHOD_LABEL =
-  "Krishnamurti / KP ayanamsa: 23.76024004 deg at J2000.0 + IAU2006 precession + nutation in longitude — the ayanamsa KP astrology and this app's Cuspal/Bhava Chalit charts are conventionally paired with.";
+  `${UNCORRECTED_METHOD_LABEL} + BizPandit correction (10.20″ on 1990-07-01, growing 0.13703″ a year) — the ayanamsa KP astrology and this app's Cuspal/Bhava Chalit charts are conventionally paired with.`;
 
 /**
  * N.C. Lahiri's ayanamsa is defined relative to a fixed epoch value plus
@@ -59,8 +65,20 @@ export function normalizeDegrees(deg: number): number {
   return d;
 }
 
-/** Krishnamurti/KP ayanamsa (degrees) for a given Julian Day (UT). */
+// BizPandit's correction (vedic-astro-api, vedicastro/VedicAstro.py).
+const CORRECTION_ARCSEC_AT_REFERENCE = 10.2;
+const CORRECTION_ARCSEC_PER_YEAR = 0.13703;
+const CORRECTION_REFERENCE_JD = 2448079.570139;
+
+/** Krishnamurti/KP ayanamsa (degrees) for a given Julian Day (UT), with BizPandit's correction. */
 export function krishnamurtiAyanamsa(julianDayUt: number): number {
+  const years = (julianDayUt - CORRECTION_REFERENCE_JD) / 365.25;
+  const correction = (CORRECTION_ARCSEC_AT_REFERENCE + CORRECTION_ARCSEC_PER_YEAR * years) / 3600;
+  return normalizeDegrees(uncorrectedKrishnamurtiAyanamsa(julianDayUt) + correction);
+}
+
+/** The KP ayanamsa before BizPandit's correction. */
+export function uncorrectedKrishnamurtiAyanamsa(julianDayUt: number): number {
   const jdTt = jdTtFromUt(julianDayUt);
   const T = (jdTt - 2451545) / 36525;
   const precession = (5028.796195 * T + 1.1054348 * T * T) / 3600;
@@ -73,6 +91,9 @@ export function ayanamsaForMethod(
 ): { value: number; label: string } {
   if (method === "krishnamurti") {
     return { value: krishnamurtiAyanamsa(julianDayUt), label: KRISHNAMURTI_METHOD_LABEL };
+  }
+  if (method === "krishnamurti-uncorrected") {
+    return { value: uncorrectedKrishnamurtiAyanamsa(julianDayUt), label: UNCORRECTED_METHOD_LABEL };
   }
   return { value: lahiriAyanamsa(julianDayUt), label: LAHIRI_METHOD_LABEL };
 }

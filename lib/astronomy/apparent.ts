@@ -237,6 +237,28 @@ function place(
   };
 }
 
+/**
+ * Longitude of the Moon's osculating ascending node (the "true node"), degrees,
+ * from the true equinox of date: where the plane holding the Moon's geocentric
+ * position and velocity at this instant crosses the ecliptic of date.
+ */
+export function moonNodeLongitude(jdUt: number): number {
+  const jdTt = jdTtFromUt(jdUt);
+  const et = etSeconds(jdTt);
+  const moon = spk().state(NAIF_TARGETS.Moon, et);
+  const earth = spk().state(EARTH, et);
+  const precession = precessionMatrix(jdTt);
+  const obliquity = meanObliquity(jdTt);
+  const ofDate = (v: Vector) => turnAboutX(apply(precession, v), obliquity);
+  const [x, y] = cross(
+    ofDate(subtract(moon.position, earth.position)),
+    ofDate(subtract(moon.velocity, earth.velocity)),
+  );
+  // The node lies along z × (orbit normal) = (−y, x).
+  const longitude = (Math.atan2(x, -y) + nutation(jdTt).dpsi) / DEG;
+  return ((longitude % 360) + 360) % 360;
+}
+
 /** `apparentEcliptic` without the speed, for searches that sample many instants. */
 export function apparentPlace(
   body: BodyName,

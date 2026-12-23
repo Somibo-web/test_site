@@ -138,8 +138,8 @@ export default function Page() {
         <Alert variant="info">
           Positions are computed with <b>NASA JPL DE440</b> for the Sun, Moon and planets, and retrieved from{" "}
           <b>NASA/JPL Horizons</b> for Chiron and the small bodies Kuber/Vishwakerma/Manmatha — both as apparent
-          ecliptic longitude of date, from the same observer, so they combine without an offset. Rahu/Ketu and the
-          Ascendant are formula computations. Every value is for the exact requested date/time — not a live
+          ecliptic longitude of date, from the same observer, so they combine without an offset. Rahu/Ketu are the
+          Moon&apos;s true (osculating) node from the same DE440 data, and the Ascendant is a formula computation. Every value is for the exact requested date/time — not a live
           telescope observation.
         </Alert>
 

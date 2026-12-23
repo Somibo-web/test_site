@@ -1,5 +1,5 @@
 import { normalizeDegrees } from "./sidereal";
-import { greenwichMeanSiderealTimeDeg, meanObliquityDeg } from "./ascendant";
+import { siderealTimeAndObliquity, type SiderealFrame } from "./ascendant";
 
 /**
  * Placidus house cusps — the standard system KP (Krishnamurti Paddhati) and
@@ -116,11 +116,11 @@ export interface PlacidusCuspResult {
 export function calculatePlacidusCusps(
   julianDayUt: number,
   latitudeDeg: number,
-  longitudeDeg: number
+  longitudeDeg: number,
+  frame: SiderealFrame = "apparent"
 ): PlacidusCuspResult {
-  const gmstDeg = greenwichMeanSiderealTimeDeg(julianDayUt);
-  const ramcDeg = normalizeDegrees(gmstDeg + longitudeDeg);
-  const obliquityDeg = meanObliquityDeg(julianDayUt);
+  const { siderealTimeDeg, obliquityDeg } = siderealTimeAndObliquity(julianDayUt, frame);
+  const ramcDeg = normalizeDegrees(siderealTimeDeg + longitudeDeg);
 
   // Cusp 1 (Ascendant) — the exact same formula as
   // lib/astrology/ascendant.ts's calculateTropicalAscendant, evaluated
@@ -182,8 +182,9 @@ export function calculatePlacidusCusps(
     ramcDeg,
     obliquityDeg,
     fallbackCusps: [...new Set(fallbackCusps)].sort((a, b) => a - b),
-    method:
-      "Placidus (semi-arc trisection, fixed-point iteration), RAMC = GMST + geographic longitude, obliquity = IAU mean obliquity for the date",
+    method: `Placidus (semi-arc trisection, fixed-point iteration), RAMC = ${
+      frame === "apparent" ? "apparent sidereal time" : "GMST"
+    } + geographic longitude, obliquity = IAU ${frame === "apparent" ? "true" : "mean"} obliquity for the date`,
   };
 }
 

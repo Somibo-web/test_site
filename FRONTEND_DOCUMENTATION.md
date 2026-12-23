@@ -190,7 +190,7 @@ Before the first calculation, the chart card shows an `EmptyState` (dashed borde
 
 `POST /api/kundli/calculate` with `{ birthDate, birthTime, timezone, latitude, longitude, elevation?, calculationMode, place, selectedTargets, provider, ayanamsa }`. Latitude/longitude are parsed from strings and rejected locally if not finite. On success: `setResult(data)` and `setSelectedPlanet(data.planets[0])`. On failure: the `error` field from the body, surfaced in an `Alert variant="error"` under the form.
 
-Loading text advances through four stages via `setTimeout` at 0 / 200 / 4000 / 7000 ms — *"Calculating planetary positions…", "Querying JPL Horizons…", "Converting to Lahiri sidereal…", "Building Kundli…"*. These correspond to phases the request genuinely enters (a JPL chart takes seconds); all three timers are cleared in `finally`.
+Loading text advances through four stages via `setTimeout` at 0 / 200 / 4000 / 7000 ms — *"Calculating planetary positions…", "Querying JPL Horizons…", "Converting to sidereal…", "Building Kundli…"*. These correspond to phases the request genuinely enters (a JPL chart takes seconds); all three timers are cleared in `finally`.
 
 `useCurrentTime()` reads the current wall clock **in the form's timezone** via `Intl.DateTimeFormat("en-CA", …).formatToParts` (never the machine's local time), writes it into the form, and immediately calculates with an override — because `setValues` has not flushed yet at that point.
 

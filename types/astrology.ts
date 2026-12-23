@@ -49,7 +49,7 @@ export interface PlanetResult {
   distanceAu: number | null;
 
   // Sidereal conversion
-  ayanamsa: number; // Lahiri ayanamsa used, degrees
+  ayanamsa: number; // ayanamsa used, degrees
   siderealLongitude: number; // degrees, 0-360
 
   // Rashi

@@ -102,7 +102,10 @@ describe("charts against the Swiss baseline", () => {
         birthDetails: input as BirthDetails,
         selectedTargetNames: input.selectedTargets,
         includeMinorBodies: input.includeMinorBodies,
-        ayanamsaMethod: "krishnamurti",
+        // The conventions the baseline was recorded with.
+        ayanamsaMethod: "krishnamurti-uncorrected",
+        nodeType: "mean",
+        houses: "swissBaseline",
       });
       const chart = `chart ${i} ${want.utcDateTime}${input.calculationMode === "topocentric" ? " topo" : ""}`;
       expect(got.utcDateTime, chart).toBe(want.utcDateTime);
@@ -144,7 +147,7 @@ describe("charts against the Swiss baseline", () => {
                 input.calculationMode === "topocentric" ? input : undefined,
               ).longitude,
               jdUt,
-              "krishnamurti",
+              "krishnamurti-uncorrected",
             ).siderealLongitude;
             const off = arcsec(planet.siderealLongitude, recomputed);
             if (!(Math.abs(off) <= 0.001)) {
@@ -161,7 +164,7 @@ describe("charts against the Swiss baseline", () => {
                   jdUt + want.deltaT / 86400,
                 ).longitude,
                 jdUt,
-                "krishnamurti",
+                "krishnamurti-uncorrected",
               ).siderealLongitude
             : planet.siderealLongitude;
           const horizons = HORIZONS_ROWS[`${want.utcDateTime} ${planet.name}`];
