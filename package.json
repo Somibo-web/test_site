@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/fetch-de440s.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.20",
