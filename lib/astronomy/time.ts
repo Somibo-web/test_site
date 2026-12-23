@@ -32,23 +32,24 @@ const LEAP_TABLE = LEAP_SECONDS.map(([year, month, seconds]) => ({
 const TABLE_START = LEAP_TABLE[0].from;
 const LAST_LEAP_SECOND = LEAP_TABLE[LEAP_TABLE.length - 1].from;
 
-/** After the last leap second, ΔT is held at this value until 2030. */
-const HELD_DELTA_T = 69.2;
-const HELD_UNTIL = julianDay(2030, 1);
+/**
+ * ΔT after the last leap second: 32.184 + 37. Future ΔT cannot be known, and
+ * the Espenak–Meeus future polynomials jump about 8 s at 2030 and run far above
+ * observed values, so they are not used.
+ */
+const HELD_DELTA_T = TT_MINUS_TAI + LEAP_TABLE[LEAP_TABLE.length - 1].seconds;
 
 /** c0 + c1·t + c2·t² + … */
 const polynomial = (t: number, ...coefficients: number[]) =>
   coefficients.reduceRight((sum, c) => sum * t + c, 0);
 
-/** Long-term parabola, `year` as a decimal year. */
-const parabola = (year: number) => -20 + 32 * ((year - 1820) / 100) ** 2;
-
 /**
- * Espenak–Meeus ΔT for a decimal year. NASA's expressions for years before
- * 1800 are left out: DE440s starts in 1849.
+ * Espenak–Meeus ΔT for a decimal year before 1972. NASA's expressions for years
+ * before 1800 are left out (DE440s starts in 1849); the long-term parabola
+ * stands in for them.
  */
 function polynomialDeltaT(y: number): number {
-  if (y < 1800 || y >= 2150) return parabola(y);
+  if (y < 1800) return -20 + 32 * ((y - 1820) / 100) ** 2;
   if (y < 1860)
     return polynomial(y - 1800, 13.72, -0.332447, 0.0068612, 0.0041116,
       -0.00037436, 0.0000121272, -0.0000001699, 0.000000000875);
@@ -59,21 +60,14 @@ function polynomialDeltaT(y: number): number {
     return polynomial(y - 1900, -2.79, 1.494119, -0.0598939, 0.0061966, -0.000197);
   if (y < 1941) return polynomial(y - 1920, 21.2, 0.84493, -0.0761, 0.0020936);
   if (y < 1961) return polynomial(y - 1950, 29.07, 0.407, -1 / 233, 1 / 2547);
-  if (y < 1986) return polynomial(y - 1975, 45.45, 1.067, -1 / 260, -1 / 718);
-  if (y < 2005)
-    return polynomial(y - 2000, 63.86, 0.3345, -0.060374, 0.0017275,
-      0.000651814, 0.00002373599);
-  if (y < 2050) return polynomial(y - 2000, 62.92, 0.32217, 0.005589);
-  return parabola(y) - 0.5628 * (2150 - y);
+  return polynomial(y - 1975, 45.45, 1.067, -1 / 260, -1 / 718);
 }
 
 export function deltaTSeconds(jdUt: number): number {
-  if (jdUt >= TABLE_START && jdUt < HELD_UNTIL) {
-    if (jdUt >= LAST_LEAP_SECOND) return HELD_DELTA_T;
-    const entry = LEAP_TABLE.findLast(({ from }) => jdUt >= from)!;
-    return TT_MINUS_TAI + entry.seconds;
-  }
-  return polynomialDeltaT(2000 + (jdUt - 2451544.5) / 365.2425);
+  if (jdUt < TABLE_START) return polynomialDeltaT(2000 + (jdUt - 2451544.5) / 365.2425);
+  if (jdUt >= LAST_LEAP_SECOND) return HELD_DELTA_T;
+  const entry = LEAP_TABLE.findLast(({ from }) => jdUt >= from)!;
+  return TT_MINUS_TAI + entry.seconds;
 }
 
 export function jdTtFromUt(jdUt: number): number {

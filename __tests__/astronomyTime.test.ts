@@ -20,9 +20,14 @@ describe("ΔT", () => {
     expect(deltaTSeconds(jd(2017) - 0.001)).toBeCloseTo(68.184, 9);
   });
 
-  it("is 69.2 s from the last leap second until 2030", () => {
-    expect(deltaTSeconds(jd(2017))).toBe(69.2);
-    expect(deltaTSeconds(jd(2030) - 0.001)).toBe(69.2);
+  it("is held at 32.184 + 37 s after the last leap second", () => {
+    for (const year of [2017, 2025, 2100, 2160]) {
+      expect(deltaTSeconds(jd(year))).toBeCloseTo(69.184, 9);
+    }
+  });
+
+  it("does not jump at 2030", () => {
+    expect(deltaTSeconds(jd(2030) + 1)).toBe(deltaTSeconds(jd(2030) - 1));
   });
 
   // Each expected value is the published polynomial worked at a round year.
@@ -33,8 +38,6 @@ describe("ΔT", () => {
     [1910, -2.79 + 14.94119 - 5.98939 + 6.1966 - 1.97],
     [1930, 21.2 + 8.4493 - 7.61 + 2.0936],
     [1960, 29.07 + 4.07 - 100 / 233 + 1000 / 2547],
-    [2040, 62.92 + 12.8868 + 8.9424],
-    [2100, -20 + 32 * 2.8 * 2.8 - 0.5628 * 50],
   ])("follows the Espenak-Meeus polynomial at %i", (year, expected) => {
     // Within 0.01 s: a whole year starts a few minutes off the decimal year.
     expect(Math.abs(deltaTSeconds(jd(year)) - expected)).toBeLessThan(0.01);
