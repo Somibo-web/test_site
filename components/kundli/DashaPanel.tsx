@@ -3,7 +3,7 @@ import * as React from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { Badge } from "@/components/ui/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { subPeriods, type DashaPeriod } from "@/lib/astrology/dasha";
+import { periodKey, subPeriods, type DashaPeriod } from "@/lib/astrology/dasha";
 import { DISPLAY_DATE_PATTERN } from "@/lib/format/date";
 import type { VimshottariDashaResult } from "@/types/astrology";
 
@@ -18,7 +18,9 @@ import type { VimshottariDashaResult } from "@/types/astrology";
  * another request.
  */
 export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult; timezone: string }) {
-  const [openMaha, setOpenMaha] = React.useState<string | null>(dasha.currentChain[0]?.startUtc ?? null);
+  const [openMaha, setOpenMaha] = React.useState<string | null>(
+    dasha.currentChain[0] ? periodKey("", dasha.currentChain[0]) : null
+  );
   const [openAntar, setOpenAntar] = React.useState<string | null>(null);
   const [openPratyantar, setOpenPratyantar] = React.useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
         </THead>
         <TBody>
           {dasha.mahadashas.map((maha) => {
-            const mahaKey = maha.startUtc;
+            const mahaKey = periodKey("", maha);
             const mahaOpen = openMaha === mahaKey;
             return (
               <React.Fragment key={mahaKey}>
@@ -91,7 +93,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
                 />
                 {mahaOpen &&
                   (maha.children ?? []).map((antar) => {
-                    const antarKey = antar.startUtc + antar.lord;
+                    const antarKey = periodKey(mahaKey, antar);
                     const antarOpen = openAntar === antarKey;
                     return (
                       <React.Fragment key={antarKey}>
@@ -108,7 +110,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
                         />
                         {antarOpen &&
                           subPeriods(antar).map((pratyantar) => {
-                            const pKey = pratyantar.startUtc + pratyantar.lord;
+                            const pKey = periodKey(antarKey, pratyantar);
                             const pOpen = openPratyantar === pKey;
                             return (
                               <React.Fragment key={pKey}>
@@ -123,7 +125,7 @@ export function DashaPanel({ dasha, timezone }: { dasha: VimshottariDashaResult;
                                 {pOpen &&
                                   subPeriods(pratyantar).map((sookshma) => (
                                     <PeriodRow
-                                      key={sookshma.startUtc + sookshma.lord}
+                                      key={periodKey(pKey, sookshma)}
                                       period={sookshma}
                                       indent={3}
                                       running={isRunning(sookshma)}

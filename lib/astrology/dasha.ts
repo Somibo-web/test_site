@@ -139,6 +139,14 @@ export function subPeriods(parent: DashaPeriod): DashaPeriod[] {
   return out;
 }
 
+/**
+ * Identifies a period by its chain of lords, e.g. "/Venus/Sun". Unlike the
+ * start time, this survives a live chart recalculating from a new instant.
+ */
+export function periodKey(parentKey: string, period: DashaPeriod): string {
+  return `${parentKey}/${period.lord}`;
+}
+
 /** The period in `periods` containing `atUtc`, or null if outside them all. */
 export function periodAt(periods: DashaPeriod[], atUtc: string): DashaPeriod | null {
   const t = new Date(atUtc).getTime();

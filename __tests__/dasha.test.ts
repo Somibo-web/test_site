@@ -3,6 +3,7 @@ import {
   calculateVimshottariDasha,
   subPeriods,
   periodAt,
+  periodKey,
   DASHA_SEQUENCE,
   VIMSHOTTARI_YEAR_DAYS,
   VIMSHOTTARI_TOTAL_YEARS,
@@ -116,5 +117,27 @@ describe("calculateVimshottariDasha", () => {
     expect(pratyantar[0].startUtc).toBe(antar.startUtc);
     expect(pratyantar[8].endUtc).toBe(antar.endUtc);
     expect(subPeriods(pratyantar[0])[0].levelName).toBe("Sookshma Dasha");
+  });
+});
+
+describe("periodKey", () => {
+  // A live chart recalculates every 30 s, which moves every startUtc.
+  it("stays the same for the same chain of lords when the birth moment moves", () => {
+    const keys = (birth: string) => {
+      const maha = calculateVimshottariDasha(100, birth).mahadashas[2];
+      const antar = maha.children![3];
+      const mahaKey = periodKey("", maha);
+      return { start: antar.startUtc, chain: [mahaKey, periodKey(mahaKey, antar)] };
+    };
+    const a = keys("2026-12-23T10:00:00.000Z");
+    const b = keys("2026-12-23T10:00:30.000Z");
+    expect(b.start).not.toBe(a.start);
+    expect(b.chain).toEqual(a.chain);
+  });
+
+  it("is unique among all periods of a level", () => {
+    const { mahadashas } = calculateVimshottariDasha(100, "2000-01-01T00:00:00.000Z");
+    const keys = mahadashas.flatMap((m) => m.children!.map((a) => periodKey(periodKey("", m), a)));
+    expect(new Set(keys).size).toBe(81);
   });
 });
