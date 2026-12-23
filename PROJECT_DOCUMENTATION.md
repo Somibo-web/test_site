@@ -133,7 +133,7 @@ sidereal longitude = normalize(tropical longitude - ayanamsa)
 
 Two methods are available:
 
-- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and IAU 1980 nutation in longitude, plus BizPandit's correction of 10.20″ + 0.13703″ × (years from 1 July 1990); this is the default in the pipeline and UI and is conventionally paired with KP/cuspal work.
+- `krishnamurti`: 23.76024004 degrees at J2000.0 plus IAU 2006 precession and IAU 1980 nutation in longitude, plus BizPandit's correction of 10.20″ + 0.13703″ × (years from 7 July 1990); this is the default in the pipeline and UI and is conventionally paired with KP/cuspal work.
 - `lahiri`: a documented J2000 reference-epoch and IAU 2006 precession-rate approximation calculated for each Julian Day.
 
 ### Chart systems

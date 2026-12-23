@@ -24,7 +24,7 @@ const LAHIRI_METHOD_LABEL =
 const UNCORRECTED_METHOD_LABEL =
   "Krishnamurti / KP ayanamsa: 23.76024004 deg at J2000.0 + IAU2006 precession + nutation in longitude";
 const KRISHNAMURTI_METHOD_LABEL =
-  `${UNCORRECTED_METHOD_LABEL} + BizPandit correction (10.20″ on 1990-07-01, growing 0.13703″ a year) — the ayanamsa KP astrology and this app's Cuspal/Bhava Chalit charts are conventionally paired with.`;
+  `${UNCORRECTED_METHOD_LABEL} + BizPandit correction (10.20″ on 1990-07-07, growing 0.13703″ a year) — the ayanamsa KP astrology and this app's Cuspal/Bhava Chalit charts are conventionally paired with.`;
 
 /**
  * N.C. Lahiri's ayanamsa is defined relative to a fixed epoch value plus

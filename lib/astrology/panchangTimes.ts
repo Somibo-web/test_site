@@ -346,7 +346,7 @@ export function calculatePanchang(opts: CalculatePanchangOptions): PanchangResul
       source: "NASA/JPL DE440 (apparent, geocentric) — see the module header for why the chart's provider is not used here.",
     },
     method:
-      "Five angas from the sidereal Sun/Moon; anga start and end times by bisection on the (monotonic) elongation, Moon longitude and Sun+Moon sum. Sunrise/sunset/moonrise/moonset from NASA/JPL DE440: upper limb as seen from the place, with 36.74′ of refraction at sea level (measured from the old app's output), less higher up. See lib/astrology/panchangTimes.ts.",
+      "Five angas from the sidereal Sun/Moon; anga start and end times by bisection on the (monotonic) elongation, Moon longitude and Sun+Moon sum. Sunrise/sunset/moonrise/moonset from NASA/JPL DE440: upper limb as seen from the place, with 36.74′ of refraction at sea level, less higher up. See lib/astrology/panchangTimes.ts.",
     notes: [
       "Tithi and karana are longitude DIFFERENCES, so the ayanamsa cancels — they are the same in tropical and sidereal terms. Nakshatra and yoga are sidereal.",
       beforeSunrise

@@ -93,7 +93,7 @@ numeric JPL body ID directly (Sun=10, Moon=301, Mercury=199, … Pluto=999).
 not a fixed constant subtracted from every longitude. The default is
 **Krishnamurti (KP)**: 23.76024004° at J2000.0, plus IAU 2006 precession, plus
 IAU 1980 nutation in longitude, plus BizPandit's correction of
-10.20″ + 0.13703″ × (years from 1 July 1990). **Lahiri** can be chosen instead:
+10.20″ + 0.13703″ × (years from 7 July 1990). **Lahiri** can be chosen instead:
 a reference value at J2000.0 (23.85675°) plus the IAU 2006 general precession
 rate (5028.796195 arcsec/Julian century). `siderealLongitude =
 normalize(tropicalLongitude - ayanamsa)`. The method string is included in

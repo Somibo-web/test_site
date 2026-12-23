@@ -205,7 +205,7 @@ export function BirthDetailsForm({
           </div>
           <p className="text-xs text-neutral-500">
             Krishnamurti is a fixed J2000 value plus IAU 2006 precession, IAU 1980 nutation and BizPandit&apos;s correction
-            (about 10″) — the ayanamsa this app&apos;s Cuspal/Bhava Chalit charts are conventionally paired with.
+            (about 5″ to 25″, depending on the date) — the ayanamsa this app&apos;s Cuspal/Bhava Chalit charts are conventionally paired with.
           </p>
         </div>
 

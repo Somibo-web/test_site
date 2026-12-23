@@ -347,7 +347,7 @@ export async function runKundliPipeline(opts: RunKundliPipelineOptions): Promise
     planets,
     chart,
     cusps,
-    cuspMethod: placidus.method,
+    cuspMethod: `${placidus.method}, latitude = ${bizpanditHouses ? "geocentric" : "geodetic"}`,
     cuspFallbackHouses: placidus.fallbackCusps,
     cuspalChart,
     bhavaChalitChart,
