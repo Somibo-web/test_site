@@ -160,11 +160,12 @@ export function parseObserverEcliptic(rawText: string): { obsEcLon: number; obsE
   if (soe === -1 || eoe === -1 || eoe <= soe + 1) return null;
   const dataLine = lines[soe + 1].trim();
   const parts = dataLine.split(/\s+/);
-  // Format: "1985-Dec-31 22:36 193.1517213 -21.1514326"
+  // Format: "1985-Dec-31 22:36 193.1517213 -21.1514326". With an observer site
+  // a Sun/Moon marker column may sit before the two numbers: read from the end.
   if (parts.length < 4) return null;
   const utcTime = `${parts[0]} ${parts[1]}`;
-  const obsEcLon = parseFloat(parts[2]);
-  const obsEcLat = parseFloat(parts[3]);
+  const obsEcLon = parseFloat(parts[parts.length - 2]);
+  const obsEcLat = parseFloat(parts[parts.length - 1]);
   if (Number.isNaN(obsEcLon) || Number.isNaN(obsEcLat)) return null;
   return { obsEcLon, obsEcLat, utcTime };
 }
