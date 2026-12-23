@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { kundliRequestSchema } from "@/lib/kundli/schema";
 import { runKundliPipeline } from "@/lib/kundli/pipeline";
 import { getEphemerisProvider } from "@/lib/ephemeris";
+import { dateProblem } from "@/lib/kundli/dateRange";
 import { HeldSmallBodyProvider } from "@/lib/ephemeris/heldSmallBodyProvider";
 import type { BirthDetails } from "@/types/astrology";
 
@@ -40,6 +41,11 @@ export async function POST(request: NextRequest) {
       );
     }
     throw e;
+  }
+
+  const problem = dateProblem(input.birthDate);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   const birthDetails: BirthDetails = {

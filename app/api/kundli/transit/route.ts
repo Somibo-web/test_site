@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { transitRequestSchema } from "@/lib/kundli/schema";
 import { runTransitPipeline } from "@/lib/kundli/transitPipeline";
 import { getEphemerisProvider } from "@/lib/ephemeris";
+import { dateProblem } from "@/lib/kundli/dateRange";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request.", details: e.issues }, { status: 400 });
     }
     throw e;
+  }
+
+  const problem = dateProblem(input.transitDate);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   try {
